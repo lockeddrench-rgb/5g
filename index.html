@@ -1,2342 +1,652 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
-    />
-    <meta name="theme-color" content="#0a0e12" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>5G War — Tactical AR</title>
-
-    <script type="importmap">
-      {
-        "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"
-        }
-      }
-    </script>
-
-    <style>
-      :root {
-        --bg-dark: #070b0f;
-        --panel: rgba(10, 15, 21, 0.62);
-        --border: rgba(255, 255, 255, 0.16);
-        --accent: #00e5a0;
-        --accent-mil: #3be898;
-        --accent-civ: #ffb038;
-        --danger: #ff4747;
-        --text: #eef3f7;
-        --muted: #98a6b3;
-        --safe-l: max(12px, env(safe-area-inset-left));
-        --safe-r: max(12px, env(safe-area-inset-right));
-        --safe-t: max(10px, env(safe-area-inset-top));
-        --safe-b: max(10px, env(safe-area-inset-bottom));
-      }
-
-      * {
-        box-sizing: border-box;
-        -webkit-tap-highlight-color: transparent;
-      }
-
-      html,
-      body,
-      #app {
-        margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
-        background: var(--bg-dark);
-        color: var(--text);
-        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-        user-select: none;
-        -webkit-user-select: none;
-        touch-action: none;
-      }
-
-      #camera-feed {
-        position: fixed;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        z-index: 0;
-      }
-
-      #fallback-bg {
-        position: fixed;
-        inset: 0;
-        z-index: 0;
-        background:
-          linear-gradient(rgba(0, 229, 160, 0.06) 1px, transparent 1px) 0 0 / 42px 42px,
-          linear-gradient(90deg, rgba(0, 229, 160, 0.06) 1px, transparent 1px) 0 0 / 42px 42px,
-          radial-gradient(circle at 50% 42%, #1d2834 0%, #0d131a 62%, #05070a 100%);
-      }
-
-      #game-canvas {
-        position: fixed;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        display: block;
-        z-index: 2;
-        pointer-events: none;
-      }
-
-      #screen-fx {
-        position: fixed;
-        inset: 0;
-        z-index: 3;
-        pointer-events: none;
-        box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.42);
-      }
-
-      #screen-fx.shot {
-        animation: muzzleVignette 0.09s ease-out;
-      }
-
-      @keyframes muzzleVignette {
-        0% {
-          box-shadow: inset 0 0 110px rgba(255, 190, 80, 0.28);
-        }
-        100% {
-          box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.42);
-        }
-      }
-
-      #err-banner {
-        display: none;
-        position: fixed;
-        top: 10px;
-        left: 12px;
-        right: 12px;
-        z-index: 99;
-        background: rgba(140, 20, 20, 0.94);
-        color: #fff;
-        font-size: 12px;
-        padding: 10px 12px;
-        border-radius: 8px;
-        border: 1px solid #ff8888;
-      }
-
-      #rotate-overlay {
-        display: none;
-        position: fixed;
-        inset: 0;
-        z-index: 40;
-        background: rgba(6, 9, 13, 0.96);
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        padding: 24px;
-      }
-
-      @media (orientation: portrait) {
-        #rotate-overlay {
-          display: flex;
-        }
-      }
-
-      .rotate-icon {
-        font-size: 52px;
-        color: var(--accent);
-        margin-bottom: 10px;
-      }
-
-      .rotate-card p {
-        color: var(--muted);
-        margin: 6px 0 0;
-      }
-
-      #start-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 30;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-        background: radial-gradient(circle at center, rgba(16, 24, 34, 0.86), rgba(4, 7, 10, 0.96));
-      }
-
-      #start-overlay[hidden] {
-        display: none;
-      }
-
-      .start-card {
-        width: min(560px, 100%);
-        background: rgba(12, 18, 26, 0.86);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 20px 24px;
-        text-align: center;
-        backdrop-filter: blur(10px);
-      }
-
-      .brand-tag {
-        font-size: 11px;
-        letter-spacing: 0.2em;
-        color: var(--accent);
-        font-weight: 700;
-      }
-
-      .start-card h1 {
-        margin: 4px 0 6px;
-        font-size: clamp(32px, 6vw, 46px);
-        letter-spacing: 0.08em;
-      }
-
-      .start-card h1 span {
-        color: var(--accent);
-      }
-
-      .start-sub {
-        margin: 0 0 14px;
-        font-size: 12.5px;
-        color: var(--muted);
-      }
-
-      .class-picker {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
-        margin-bottom: 10px;
-      }
-
-      .class-opt {
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        color: var(--text);
-        padding: 10px;
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        cursor: pointer;
-      }
-
-      .class-opt span {
-        font-size: 11px;
-        color: var(--muted);
-      }
-
-      .class-opt.active {
-        border-color: var(--accent);
-        background: rgba(0, 229, 160, 0.14);
-      }
-
-      .hand-picker {
-        display: flex;
-        gap: 10px;
-        justify-content: center;
-        margin-bottom: 14px;
-      }
-
-      .hand-opt {
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        color: var(--text);
-        padding: 7px 14px;
-        font-size: 12px;
-        font-weight: 600;
-      }
-
-      .hand-opt.active {
-        border-color: var(--accent);
-        color: var(--accent);
-      }
-
-      #enter-btn {
-        width: 100%;
-        border: none;
-        border-radius: 10px;
-        padding: 13px;
-        background: linear-gradient(90deg, #00c98d, #00e5a0);
-        color: #04130d;
-        font-size: 15px;
-        font-weight: 800;
-        letter-spacing: 0.1em;
-      }
-
-      .safety-note {
-        margin: 10px 0 0;
-        font-size: 10.5px;
-        color: var(--muted);
-      }
-
-      #hud {
-        position: fixed;
-        inset: 0;
-        z-index: 10;
-        pointer-events: none;
-      }
-
-      #hud[hidden] {
-        display: none;
-      }
-
-      #compass-bar {
-        position: absolute;
-        top: var(--safe-t);
-        left: 50%;
-        transform: translateX(-50%);
-        min-width: 148px;
-        padding: 4px 12px;
-        background: var(--panel);
-        border: 1px solid var(--border);
-        border-radius: 999px;
-        text-align: center;
-        backdrop-filter: blur(6px);
-      }
-
-      #compass-heading {
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.14em;
-        color: var(--accent);
-      }
-
-      #reticle {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 34px;
-        height: 34px;
-        transform: translate(-50%, -50%);
-        transition: opacity 0.14s ease;
-      }
-
-      #reticle.hidden {
-        opacity: 0;
-      }
-
-      #reticle span {
-        position: absolute;
-        background: rgba(255, 255, 255, 0.86);
-        box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
-      }
-
-      .rt-top { top: 0; left: 50%; width: 2px; height: 9px; transform: translateX(-50%); }
-      .rt-bottom { bottom: 0; left: 50%; width: 2px; height: 9px; transform: translateX(-50%); }
-      .rt-left { left: 0; top: 50%; width: 9px; height: 2px; transform: translateY(-50%); }
-      .rt-right { right: 0; top: 50%; width: 9px; height: 2px; transform: translateY(-50%); }
-      .rt-dot {
-        top: 50%;
-        left: 50%;
-        width: 3px;
-        height: 3px;
-        border-radius: 50%;
-        transform: translate(-50%, -50%);
-        background: var(--accent) !important;
-      }
-
-      .hud-dock {
-        position: absolute;
-        bottom: var(--safe-b);
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        pointer-events: auto;
-      }
-
-      #hud[data-hand='right'] #dock-status {
-        left: var(--safe-l);
-        align-items: flex-start;
-      }
-
-      #hud[data-hand='right'] #dock-controls {
-        right: var(--safe-r);
-        align-items: flex-end;
-      }
-
-      #hud[data-hand='left'] #dock-status {
-        right: var(--safe-r);
-        align-items: flex-end;
-      }
-
-      #hud[data-hand='left'] #dock-controls {
-        left: var(--safe-l);
-        align-items: flex-start;
-      }
-
-      .radar-widget {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        background: var(--panel);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 7px 10px;
-        backdrop-filter: blur(6px);
-      }
-
-      #hud[data-hand='left'] .radar-widget {
-        flex-direction: row-reverse;
-      }
-
-      .radar-ring {
-        position: relative;
-        width: 54px;
-        height: 54px;
-        border-radius: 50%;
-        border: 1px solid rgba(0, 229, 160, 0.55);
-        background: radial-gradient(circle, rgba(0, 229, 160, 0.14), rgba(0, 0, 0, 0.45));
-        overflow: hidden;
-      }
-
-      .radar-sweep {
-        position: absolute;
-        inset: 0;
-        background: conic-gradient(from 0deg, rgba(0, 229, 160, 0.45), transparent 65deg);
-        animation: radarSpin 3.2s linear infinite;
-      }
-
-      @keyframes radarSpin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-
-      .radar-center {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 5px;
-        height: 5px;
-        border-radius: 50%;
-        background: #fff;
-        transform: translate(-50%, -50%);
-      }
-
-      .radar-label {
-        position: absolute;
-        bottom: 4px;
-        width: 100%;
-        text-align: center;
-        font-size: 7px;
-        font-weight: 700;
-        color: rgba(255, 255, 255, 0.72);
-        letter-spacing: 0.05em;
-      }
-
-      .radar-meta {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-
-      .badge {
-        font-size: 10px;
-        font-weight: 800;
-        padding: 2px 7px;
-        border-radius: 5px;
-        letter-spacing: 0.08em;
-      }
-
-      .badge.military {
-        background: rgba(59, 232, 152, 0.18);
-        color: var(--accent-mil);
-        border: 1px solid rgba(59, 232, 152, 0.4);
-      }
-
-      .badge.civilian {
-        background: rgba(255, 176, 56, 0.18);
-        color: var(--accent-civ);
-        border: 1px solid rgba(255, 176, 56, 0.4);
-      }
-
-      .fps-pill {
-        font-size: 10px;
-        color: var(--muted);
-        font-weight: 600;
-      }
-
-      .stats-panel {
-        min-width: 158px;
-        background: var(--panel);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 8px 12px;
-        backdrop-filter: blur(6px);
-      }
-
-      .ammo-row {
-        display: flex;
-        align-items: baseline;
-        gap: 5px;
-        font-variant-numeric: tabular-nums;
-      }
-
-      #ammo-mag {
-        font-size: 28px;
-        font-weight: 800;
-        line-height: 1;
-      }
-
-      #ammo-mag.low {
-        color: var(--danger);
-      }
-
-      .ammo-slash,
-      #ammo-reserve {
-        font-size: 14px;
-        color: var(--muted);
-        font-weight: 600;
-      }
-
-      .stat-bars {
-        margin-top: 6px;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-
-      .bar-wrap {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-
-      .bar-wrap label {
-        font-size: 9px;
-        font-weight: 700;
-        color: var(--muted);
-        width: 16px;
-      }
-
-      .bar {
-        flex: 1;
-        height: 5px;
-        background: rgba(255, 255, 255, 0.14);
-        border-radius: 4px;
-        overflow: hidden;
-      }
-
-      .bar i {
-        display: block;
-        height: 100%;
-        background: var(--accent);
-      }
-
-      .bar.stamina i {
-        background: #53b8ff;
-      }
-
-      #reload-hint {
-        margin-top: 4px;
-        font-size: 10px;
-        letter-spacing: 0.14em;
-        color: var(--accent-civ);
-        font-weight: 800;
-      }
-
-      .util-row {
-        display: flex;
-        gap: 6px;
-      }
-
-      .util-btn {
-        border: 1px solid var(--border);
-        background: var(--panel);
-        color: var(--text);
-        border-radius: 8px;
-        padding: 7px 10px;
-        font-size: 11px;
-        font-weight: 700;
-        backdrop-filter: blur(6px);
-      }
-
-      .util-btn.warn {
-        border-color: rgba(255, 71, 71, 0.45);
-        color: #ff9c9c;
-      }
-
-      .aux-controls {
-        display: flex;
-        gap: 8px;
-      }
-
-      .ctrl-chip {
-        min-width: 54px;
-        height: 44px;
-        border-radius: 10px;
-        border: 1px solid var(--border);
-        background: var(--panel);
-        color: var(--text);
-        font-size: 12px;
-        font-weight: 800;
-        letter-spacing: 0.06em;
-        backdrop-filter: blur(6px);
-      }
-
-      .ctrl-chip.active {
-        background: rgba(0, 229, 160, 0.24);
-        border-color: var(--accent);
-        color: var(--accent);
-      }
-
-      .fire-btn {
-        width: 96px;
-        height: 96px;
-        border-radius: 50%;
-        border: 3px solid rgba(255, 92, 66, 0.85);
-        background: radial-gradient(circle, rgba(255, 92, 66, 0.45), rgba(140, 22, 12, 0.65));
-        color: #fff;
-        font-size: 14px;
-        font-weight: 900;
-        letter-spacing: 0.14em;
-        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-        backdrop-filter: blur(4px);
-      }
-
-      .fire-btn.active {
-        transform: scale(0.93);
-        background: radial-gradient(circle, rgba(255, 130, 80, 0.78), rgba(200, 34, 18, 0.85));
-      }
-
-      #btn-show-gun {
-        position: absolute;
-        bottom: 24px;
-        left: 50%;
-        transform: translateX(-50%);
-        pointer-events: auto;
-        border: 1px solid var(--accent);
-        background: rgba(10, 18, 24, 0.85);
-        color: var(--accent);
-        border-radius: 999px;
-        padding: 12px 24px;
-        font-size: 13px;
-        font-weight: 800;
-        letter-spacing: 0.1em;
-      }
-
-      #menu-drawer {
-        position: fixed;
-        inset: 0;
-        z-index: 35;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: rgba(3, 6, 9, 0.74);
-        pointer-events: auto;
-        padding: 14px;
-      }
-
-      #menu-drawer[hidden] {
-        display: none;
-      }
-
-      .menu-sheet {
-        width: min(500px, 100%);
-        max-height: 92vh;
-        overflow-y: auto;
-        background: #0e141c;
-        border: 1px solid var(--border);
-        border-radius: 14px;
-        padding: 16px 18px;
-      }
-
-      .menu-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 10px;
-      }
-
-      .menu-head h3 {
-        margin: 0;
-        font-size: 14px;
-        letter-spacing: 0.14em;
-        color: var(--accent);
-      }
-
-      .menu-group {
-        margin-bottom: 10px;
-      }
-
-      .menu-group label {
-        display: block;
-        font-size: 10.5px;
-        text-transform: uppercase;
-        letter-spacing: 0.09em;
-        color: var(--muted);
-        margin-bottom: 5px;
-      }
-
-      .seg-row {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-      }
-
-      .seg-btn,
-      .toggle-btn {
-        flex: 1;
-        min-width: 72px;
-        border: 1px solid var(--border);
-        background: rgba(255, 255, 255, 0.04);
-        color: var(--text);
-        border-radius: 8px;
-        padding: 8px 10px;
-        font-size: 11.5px;
-        font-weight: 700;
-      }
-
-      .seg-btn.active,
-      .toggle-btn.active {
-        border-color: var(--accent);
-        background: rgba(0, 229, 160, 0.16);
-        color: var(--accent);
-      }
-
-      .inline-toggles {
-        display: flex;
-        gap: 6px;
-        margin-top: 12px;
-      }
-
-      .status-line {
-        margin-top: 10px;
-        font-size: 11px;
-        color: var(--muted);
-        text-align: center;
-      }
-    </style>
-  </head>
-  <body>
-    <div id="app">
-      <div id="err-banner"></div>
-      <video id="camera-feed" autoplay playsinline muted></video>
-      <div id="fallback-bg" aria-hidden="true"></div>
-      <canvas id="game-canvas"></canvas>
-      <div id="screen-fx" aria-hidden="true"></div>
-
-      <div id="rotate-overlay" role="alert">
-        <div class="rotate-card">
-          <div class="rotate-icon">↻</div>
-          <h2>Rotate to Landscape</h2>
-          <p>Turn on Auto-rotate and hold your S23 Ultra sideways.</p>
-        </div>
-      </div>
-
-      <div id="start-overlay">
-        <div class="start-card">
-          <div class="brand-tag">PHASE 1 // AR RANGE</div>
-          <h1>5G <span>WAR</span></h1>
-          <p class="start-sub">
-            Point your camera at safe objects indoors or outdoors. Audio and camera run locally on your device.
-          </p>
-
-          <div class="class-picker" role="group" aria-label="Select Role">
-            <button type="button" class="class-opt active" data-class="military">
-              <strong>MILITARY</strong>
-              <span>Low recoil · Fast ADS · Crisp optic</span>
-            </button>
-            <button type="button" class="class-opt" data-class="civilian">
-              <strong>CIVILIAN</strong>
-              <span>Heavy recoil · High melee/utility perk</span>
-            </button>
-          </div>
-
-          <div class="hand-picker" role="group" aria-label="Control Hand">
-            <button type="button" class="hand-opt active" data-hand="right">Controls: Right</button>
-            <button type="button" class="hand-opt" data-hand="left">Controls: Left</button>
-          </div>
-
-          <button type="button" id="enter-btn">ENTER AR RANGE</button>
-          <p class="safety-note">Stay aware of traffic and people around you. Use Hide Gun anytime.</p>
-        </div>
-      </div>
-
-      <div id="hud" data-hand="right" hidden>
-        <div id="compass-bar" aria-hidden="true">
-          <div id="compass-heading">AR AIM</div>
-        </div>
-
-        <div id="reticle" aria-hidden="true">
-          <span class="rt-top"></span>
-          <span class="rt-right"></span>
-          <span class="rt-bottom"></span>
-          <span class="rt-left"></span>
-          <span class="rt-dot"></span>
-        </div>
-
-        <aside id="dock-status" class="hud-dock">
-          <div class="radar-widget">
-            <div class="radar-ring">
-              <div class="radar-sweep"></div>
-              <div class="radar-center"></div>
-              <span class="radar-label">NO TAGS</span>
-            </div>
-            <div class="radar-meta">
-              <span id="role-badge" class="badge military">MILITARY</span>
-              <span id="fps-badge" class="fps-pill">-- FPS</span>
-            </div>
-          </div>
-
-          <div class="stats-panel">
-            <div class="ammo-row">
-              <span id="ammo-mag">30</span>
-              <span class="ammo-slash">/</span>
-              <span id="ammo-reserve">150</span>
-            </div>
-            <div class="stat-bars">
-              <div class="bar-wrap"><label>HP</label><div class="bar"><i style="width:100%"></i></div></div>
-              <div class="bar-wrap"><label>ST</label><div class="bar stamina"><i style="width:100%"></i></div></div>
-            </div>
-            <div id="reload-hint" hidden>RELOADING…</div>
-          </div>
-
-          <div class="util-row">
-            <button type="button" id="btn-menu" class="util-btn">MENU</button>
-            <button type="button" id="btn-hand" class="util-btn">⇄ HAND</button>
-            <button type="button" id="btn-hide" class="util-btn warn">HIDE</button>
-          </div>
-        </aside>
-
-        <section id="dock-controls" class="hud-dock">
-          <div class="aux-controls">
-            <button type="button" id="btn-mode" class="ctrl-chip">AUTO</button>
-            <button type="button" id="btn-reload" class="ctrl-chip">RLD</button>
-            <button type="button" id="btn-ads" class="ctrl-chip">ADS</button>
-          </div>
-          <button type="button" id="btn-fire" class="fire-btn" aria-label="Fire">
-            <span>FIRE</span>
-          </button>
-        </section>
-
-        <button type="button" id="btn-show-gun" hidden>DRAW RIFLE</button>
-
-        <div id="menu-drawer" hidden>
-          <div class="menu-sheet">
-            <div class="menu-head">
-              <h3>TACTICAL SETUP</h3>
-              <button type="button" id="btn-close-menu" class="util-btn">✕</button>
-            </div>
-
-            <div class="menu-group">
-              <label>Faction Profile</label>
-              <div class="seg-row">
-                <button type="button" class="seg-btn active" data-set-class="military">Military</button>
-                <button type="button" class="seg-btn" data-set-class="civilian">Civilian</button>
-              </div>
-            </div>
-
-            <div class="menu-group">
-              <label>Control Alignment</label>
-              <div class="seg-row">
-                <button type="button" class="seg-btn active" data-set-hand="right">Controls Right</button>
-                <button type="button" class="seg-btn" data-set-hand="left">Controls Left</button>
-              </div>
-            </div>
-
-            <div class="menu-group">
-              <label>Acoustics</label>
-              <div class="seg-row">
-                <button type="button" class="seg-btn active" data-set-env="outdoor">Outdoor</button>
-                <button type="button" class="seg-btn" data-set-env="indoor">Indoor</button>
-              </div>
-            </div>
-
-            <div class="menu-group">
-              <label>Graphics Quality</label>
-              <div class="seg-row">
-                <button type="button" class="seg-btn active" data-set-quality="auto">Auto</button>
-                <button type="button" class="seg-btn" data-set-quality="high">High</button>
-                <button type="button" class="seg-btn" data-set-quality="balanced">Mid</button>
-                <button type="button" class="seg-btn" data-set-quality="low">Low</button>
-              </div>
-            </div>
-
-            <div class="menu-group">
-              <label>PvP Vest / Armband Tag (Ready for Phase 2)</label>
-              <div class="seg-row">
-                <button type="button" class="seg-btn active" data-set-tag="red">Red</button>
-                <button type="button" class="seg-btn" data-set-tag="blue">Blue</button>
-                <button type="button" class="seg-btn" data-set-tag="yellow">Yellow</button>
-              </div>
-            </div>
-
-            <div class="menu-group inline-toggles">
-              <button type="button" id="btn-laser" class="toggle-btn active">LASER: ON</button>
-              <button type="button" id="btn-sound" class="toggle-btn active">AUDIO: ON</button>
-              <button type="button" id="btn-resupply" class="toggle-btn">REFILL AMMO</button>
-            </div>
-            <div id="camera-status" class="status-line">Camera: Initializing…</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <script>
-      window.addEventListener('error', (ev) => {
-        const b = document.getElementById('err-banner');
-        if (b) {
-          b.style.display = 'block';
-          b.textContent = '5G War error: ' + (ev.message || 'Check internet for Three.js CDN');
-        }
-      });
-    </script>
-
-    <script type="module">
-      import * as THREE from 'three';
-
-      // --- Faction Profiles ---
-      const CLASS_PROFILES = {
-        military: {
-          label: 'MILITARY',
-          rpm: 780,
-          magSize: 30,
-          reserveMax: 150,
-          reloadDuration: 1.65,
-          adsSpeed: 12.5,
-          recoilKickZ: 0.036,
-          recoilPitch: 0.042,
-          recoilYawRand: 0.012,
-          recoilRecovery: 13.5,
-          swayAmp: 0.0028,
-          reticleColor: 0xff3b2f,
-          laserColor: 0x22ff66
-        },
-        civilian: {
-          label: 'CIVILIAN',
-          rpm: 680,
-          magSize: 30,
-          reserveMax: 120,
-          reloadDuration: 2.35,
-          adsSpeed: 8.5,
-          recoilKickZ: 0.056,
-          recoilPitch: 0.072,
-          recoilYawRand: 0.034,
-          recoilRecovery: 9.2,
-          swayAmp: 0.0072,
-          reticleColor: 0xff5a1f,
-          laserColor: 0xff2233
-        }
-      };
-
-      // --- Procedural PBR Textures ---
-      function hash2D(x, y, seed) {
-        const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
-        return n - Math.floor(n);
-      }
-
-      function buildNormalFromHeight(height, size, strength) {
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        const img = ctx.createImageData(size, size);
-        const sample = (x, y) => height[(((y % size) + size) % size) * size + (((x % size) + size) % size)];
-        for (let y = 0; y < size; y++) {
-          for (let x = 0; x < size; x++) {
-            const dx = (sample(x + 1, y) - sample(x - 1, y)) * strength;
-            const dy = (sample(x, y + 1) - sample(x, y - 1)) * strength;
-            const invLen = 1 / Math.sqrt(dx * dx + dy * dy + 1);
-            const idx = (y * size + x) * 4;
-            img.data[idx] = Math.round(((-dx * invLen) * 0.5 + 0.5) * 255);
-            img.data[idx + 1] = Math.round(((-dy * invLen) * 0.5 + 0.5) * 255);
-            img.data[idx + 2] = Math.round((invLen * 0.5 + 0.5) * 255);
-            img.data[idx + 3] = 255;
-          }
-        }
-        ctx.putImageData(img, 0, 0);
-        const tex = new THREE.CanvasTexture(canvas);
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.RepeatWrapping;
-        return tex;
-      }
-
-      function configureTex(tex, isColor, repeat) {
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(repeat, repeat);
-        if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 4;
-        return tex;
-      }
-
-      function createAnodizedMetalMaps(baseHex, seed) {
-        const size = 256;
-        const cc = document.createElement('canvas');
-        const rc = document.createElement('canvas');
-        cc.width = cc.height = rc.width = rc.height = size;
-        const cCtx = cc.getContext('2d');
-        const rCtx = rc.getContext('2d');
-        const cImg = cCtx.createImageData(size, size);
-        const rImg = rCtx.createImageData(size, size);
-        const height = new Float32Array(size * size);
-        for (let y = 0; y < size; y++) {
-          const streak = (hash2D(0, y, seed) - 0.5) * 0.16;
-          for (let x = 0; x < size; x++) {
-            const fine = (hash2D(x, y, seed + 3) - 0.5) * 0.12;
-            const micro = (hash2D(Math.floor(x / 8), y, seed + 9) - 0.5) * 0.08;
-            const h = 0.5 + streak + fine + micro;
-            height[y * size + x] = h;
-            const idx = (y * size + x) * 4;
-            const wear = Math.max(0, fine > 0.045 ? (fine - 0.045) * 5.2 : 0);
-            const tone = 0.88 + h * 0.24;
-            cImg.data[idx] = Math.min(255, Math.round(baseHex[0] * tone + wear * 34));
-            cImg.data[idx + 1] = Math.min(255, Math.round(baseHex[1] * tone + wear * 34));
-            cImg.data[idx + 2] = Math.min(255, Math.round(baseHex[2] * tone + wear * 38));
-            cImg.data[idx + 3] = 255;
-            const rough = Math.max(70, Math.min(220, Math.round(115 + (0.5 - h) * 85 - wear * 40)));
-            rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rough;
-            rImg.data[idx + 3] = 255;
-          }
-        }
-        cCtx.putImageData(cImg, 0, 0);
-        rCtx.putImageData(rImg, 0, 0);
-        cCtx.strokeStyle = 'rgba(130, 140, 152, 0.16)';
-        cCtx.lineWidth = 1;
-        for (let i = 0; i < 18; i++) {
-          const sx = hash2D(i, 1, seed + 17) * size;
-          const sy = hash2D(i, 2, seed + 17) * size;
-          const len = 8 + hash2D(i, 3, seed + 17) * 26;
-          const ang = (hash2D(i, 4, seed + 17) - 0.5) * 0.3;
-          cCtx.beginPath();
-          cCtx.moveTo(sx, sy);
-          cCtx.lineTo(sx + Math.cos(ang) * len, sy + Math.sin(ang) * len);
-          cCtx.stroke();
-        }
-        return {
-          map: configureTex(new THREE.CanvasTexture(cc), true, 2),
-          roughnessMap: configureTex(new THREE.CanvasTexture(rc), false, 2),
-          normalMap: configureTex(buildNormalFromHeight(height, size, 1.8), false, 2)
-        };
-      }
-
-      function createPolymerMaps(knurled) {
-        const size = 256;
-        const cc = document.createElement('canvas');
-        const rc = document.createElement('canvas');
-        cc.width = cc.height = rc.width = rc.height = size;
-        const cCtx = cc.getContext('2d');
-        const rCtx = rc.getContext('2d');
-        const cImg = cCtx.createImageData(size, size);
-        const rImg = rCtx.createImageData(size, size);
-        const height = new Float32Array(size * size);
-        for (let y = 0; y < size; y++) {
-          for (let x = 0; x < size; x++) {
-            const grain = (hash2D(x, y, 42) - 0.5) * 0.25;
-            let diamond = 0;
-            if (knurled) {
-              const u = (x + y) % 16;
-              const v = ((x - y) % 16 + 16) % 16;
-              diamond = Math.abs(u - 8) < 2 || Math.abs(v - 8) < 2 ? -0.35 : 0.35;
-            }
-            const h = 0.5 + grain + diamond * 0.55;
-            height[y * size + x] = h;
-            const idx = (y * size + x) * 4;
-            const base = knurled ? 24 : 30;
-            const val = Math.max(12, Math.min(68, Math.round(base + grain * 26 + diamond * 10)));
-            cImg.data[idx] = val;
-            cImg.data[idx + 1] = val + 1;
-            cImg.data[idx + 2] = val + 2;
-            cImg.data[idx + 3] = 255;
-            const rough = Math.max(165, Math.min(248, Math.round(208 - diamond * 26 + grain * 28)));
-            rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rough;
-            rImg.data[idx + 3] = 255;
-          }
-        }
-        cCtx.putImageData(cImg, 0, 0);
-        rCtx.putImageData(rImg, 0, 0);
-        const rep = knurled ? 2 : 1.5;
-        return {
-          map: configureTex(new THREE.CanvasTexture(cc), true, rep),
-          roughnessMap: configureTex(new THREE.CanvasTexture(rc), false, rep),
-          normalMap: configureTex(buildNormalFromHeight(height, size, knurled ? 3.8 : 2.1), false, rep)
-        };
-      }
-
-      function createHoloReticleTexture() {
-        const size = 256;
-        const c = document.createElement('canvas');
-        c.width = c.height = size;
-        const ctx = c.getContext('2d');
-        const mid = size / 2;
-        ctx.strokeStyle = '#ffffff';
-        ctx.fillStyle = '#ffffff';
-        ctx.lineCap = 'round';
-        ctx.shadowColor = '#ffffff';
-        ctx.shadowBlur = 10;
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.arc(mid, mid, 68, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.lineWidth = 6;
-        for (const [x1, y1, x2, y2] of [
-          [mid, mid - 86, mid, mid - 58],
-          [mid, mid + 58, mid, mid + 86],
-          [mid - 86, mid, mid - 58, mid],
-          [mid + 58, mid, mid + 86, mid]
-        ]) {
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.lineTo(x2, y2);
-          ctx.stroke();
-        }
-        ctx.shadowBlur = 14;
-        ctx.beginPath();
-        ctx.arc(mid, mid, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-        const tex = new THREE.CanvasTexture(c);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        return tex;
-      }
-
-      function createMuzzleFlashTexture() {
-        const size = 256;
-        const c = document.createElement('canvas');
-        c.width = c.height = size;
-        const ctx = c.getContext('2d');
-        const mid = size / 2;
-        const grad = ctx.createRadialGradient(mid, mid, 4, mid, mid, mid * 0.92);
-        grad.addColorStop(0.0, 'rgba(255,255,240,1)');
-        grad.addColorStop(0.22, 'rgba(255,214,110,0.95)');
-        grad.addColorStop(0.55, 'rgba(255,110,20,0.45)');
-        grad.addColorStop(1.0, 'rgba(255,60,0,0)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, size, size);
-        ctx.translate(mid, mid);
-        for (let i = 0; i < 6; i++) {
-          ctx.save();
-          ctx.rotate((i * Math.PI) / 3 + 0.15);
-          const sg = ctx.createLinearGradient(0, 0, mid * 0.98, 0);
-          sg.addColorStop(0, 'rgba(255,250,210,0.9)');
-          sg.addColorStop(0.5, 'rgba(255,155,40,0.55)');
-          sg.addColorStop(1, 'rgba(255,70,0,0)');
-          ctx.fillStyle = sg;
-          ctx.beginPath();
-          ctx.moveTo(0, -10);
-          ctx.lineTo(mid * 0.98, 0);
-          ctx.lineTo(0, 10);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-        }
-        const tex = new THREE.CanvasTexture(c);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        return tex;
-      }
-
-      function createSmokePuffTexture() {
-        const size = 128;
-        const c = document.createElement('canvas');
-        c.width = c.height = size;
-        const ctx = c.getContext('2d');
-        const mid = size / 2;
-        const grad = ctx.createRadialGradient(mid, mid, 4, mid, mid, mid * 0.95);
-        grad.addColorStop(0, 'rgba(215,220,226,0.46)');
-        grad.addColorStop(0.45, 'rgba(180,186,194,0.2)');
-        grad.addColorStop(1, 'rgba(150,156,164,0)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, size, size);
-        const tex = new THREE.CanvasTexture(c);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        return tex;
-      }
-
-      // --- Procedural Tactical Audio Engine ---
-      class TacticalAudio {
-        constructor() {
-          this.ctx = null;
-          this.noiseBuffer = null;
-          this.masterGain = null;
-          this.convolver = null;
-          this.reverbGain = null;
-          this.enabled = true;
-          this.acoustic = 'outdoor';
-        }
-        unlock() {
-          if (!this.ctx) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            this.ctx = new AudioCtx();
-            this.masterGain = this.ctx.createGain();
-            this.masterGain.gain.value = 0.85;
-            this.masterGain.connect(this.ctx.destination);
-            const len = Math.floor(this.ctx.sampleRate * 1.5);
-            this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-            const d = this.noiseBuffer.getChannelData(0);
-            for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-            this.convolver = this.ctx.createConvolver();
-            this.reverbGain = this.ctx.createGain();
-            this.convolver.connect(this.reverbGain);
-            this.reverbGain.connect(this.masterGain);
-            this.setAcoustic(this.acoustic);
-          }
-          if (this.ctx.state === 'suspended') this.ctx.resume();
-        }
-        setEnabled(on) {
-          this.enabled = on;
-          if (this.masterGain && this.ctx) {
-            this.masterGain.gain.setTargetAtTime(on ? 0.85 : 0, this.ctx.currentTime, 0.015);
-          }
-        }
-        setAcoustic(mode) {
-          this.acoustic = mode;
-          if (!this.ctx || !this.convolver || !this.reverbGain) return;
-          const duration = mode === 'outdoor' ? 1.15 : 0.42;
-          const decay = mode === 'outdoor' ? 3.8 : 2.3;
-          const rate = this.ctx.sampleRate;
-          const length = Math.floor(rate * duration);
-          const impulse = this.ctx.createBuffer(2, length, rate);
-          for (let ch = 0; ch < 2; ch++) {
-            const data = impulse.getChannelData(ch);
-            for (let i = 0; i < length; i++) {
-              const t = i / length;
-              const echo = mode === 'outdoor' && i > rate * 0.14 && i < rate * 0.22 ? 0.45 : 0;
-              data[i] = (Math.random() * 2 - 1) * (Math.pow(1 - t, decay) + echo * (1 - t));
-            }
-          }
-          this.convolver.buffer = impulse;
-          this.reverbGain.gain.value = mode === 'outdoor' ? 0.34 : 0.56;
-        }
-        playShot() {
-          if (!this.enabled || !this.ctx || !this.noiseBuffer || !this.masterGain) return;
-          const t = this.ctx.currentTime;
-          const jitter = 0.96 + Math.random() * 0.08;
-          const crack = this.ctx.createBufferSource();
-          crack.buffer = this.noiseBuffer;
-          const hp = this.ctx.createBiquadFilter();
-          hp.type = 'highpass';
-          hp.frequency.setValueAtTime(1450 * jitter, t);
-          const cg = this.ctx.createGain();
-          cg.gain.setValueAtTime(0.95, t);
-          cg.gain.exponentialRampToValueAtTime(0.001, t + 0.042);
-          crack.connect(hp).connect(cg).connect(this.masterGain);
-          crack.start(t);
-          crack.stop(t + 0.05);
-
-          const boom = this.ctx.createBufferSource();
-          boom.buffer = this.noiseBuffer;
-          const bp = this.ctx.createBiquadFilter();
-          bp.type = 'bandpass';
-          bp.frequency.setValueAtTime(580 * jitter, t);
-          bp.frequency.exponentialRampToValueAtTime(175, t + 0.14);
-          bp.Q.value = 0.85;
-          const bg = this.ctx.createGain();
-          bg.gain.setValueAtTime(1.1, t);
-          bg.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-          boom.connect(bp).connect(bg);
-          bg.connect(this.masterGain);
-          if (this.convolver) bg.connect(this.convolver);
-          boom.start(t);
-          boom.stop(t + 0.18);
-
-          const osc = this.ctx.createOscillator();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(165 * jitter, t);
-          osc.frequency.exponentialRampToValueAtTime(42, t + 0.095);
-          const sg = this.ctx.createGain();
-          sg.gain.setValueAtTime(0.82, t);
-          sg.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
-          osc.connect(sg).connect(this.masterGain);
-          osc.start(t);
-          osc.stop(t + 0.12);
-
-          this.playClick(t + 0.022, 2600 * jitter, 0.14, 0.028);
-          if (Math.random() > 0.25) {
-            const delay = 0.42 + Math.random() * 0.18;
-            this.playPing(t + delay, 5200 + Math.random() * 1100, 0.04);
-            this.playPing(t + delay + 0.075, 4900 + Math.random() * 900, 0.025);
-          }
-          if ('vibrate' in navigator) navigator.vibrate(24);
-        }
-        playDryFire() {
-          if (!this.enabled || !this.ctx) return;
-          this.playClick(this.ctx.currentTime, 3100, 0.22, 0.022);
-          if ('vibrate' in navigator) navigator.vibrate(8);
-        }
-        playSelectorSwitch() {
-          if (!this.enabled || !this.ctx) return;
-          const t = this.ctx.currentTime;
-          this.playClick(t, 2100, 0.18, 0.018);
-          this.playClick(t + 0.03, 3200, 0.12, 0.014);
-        }
-        playReloadSequence(d) {
-          if (!this.enabled || !this.ctx) return;
-          const t = this.ctx.currentTime;
-          this.playClick(t + d * 0.12, 1600, 0.2, 0.035);
-          this.playScrape(t + d * 0.18, 0.16, 950);
-          this.playClick(t + d * 0.56, 720, 0.34, 0.055);
-          this.playClick(t + d * 0.59, 2400, 0.24, 0.028);
-          this.playScrape(t + d * 0.78, 0.09, 2200);
-          this.playClick(t + d * 0.87, 1950, 0.32, 0.04);
-          if ('vibrate' in navigator) navigator.vibrate([12, 40, 22]);
-        }
-        playClick(start, freq, vol, decay) {
-          if (!this.ctx || !this.noiseBuffer || !this.masterGain) return;
-          const src = this.ctx.createBufferSource();
-          src.buffer = this.noiseBuffer;
-          const f = this.ctx.createBiquadFilter();
-          f.type = 'bandpass';
-          f.frequency.value = freq;
-          f.Q.value = 3.2;
-          const g = this.ctx.createGain();
-          g.gain.setValueAtTime(vol, start);
-          g.gain.exponentialRampToValueAtTime(0.001, start + decay);
-          src.connect(f).connect(g).connect(this.masterGain);
-          src.start(start);
-          src.stop(start + decay + 0.01);
-        }
-        playScrape(start, dur, freq) {
-          if (!this.ctx || !this.noiseBuffer || !this.masterGain) return;
-          const src = this.ctx.createBufferSource();
-          src.buffer = this.noiseBuffer;
-          const f = this.ctx.createBiquadFilter();
-          f.type = 'bandpass';
-          f.frequency.setValueAtTime(freq, start);
-          f.frequency.linearRampToValueAtTime(freq * 1.4, start + dur);
-          f.Q.value = 1.6;
-          const g = this.ctx.createGain();
-          g.gain.setValueAtTime(0.001, start);
-          g.gain.linearRampToValueAtTime(0.14, start + dur * 0.25);
-          g.gain.exponentialRampToValueAtTime(0.001, start + dur);
-          src.connect(f).connect(g).connect(this.masterGain);
-          src.start(start);
-          src.stop(start + dur + 0.02);
-        }
-        playPing(start, freq, vol) {
-          if (!this.ctx || !this.masterGain) return;
-          const osc = this.ctx.createOscillator();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, start);
-          const g = this.ctx.createGain();
-          g.gain.setValueAtTime(vol, start);
-          g.gain.exponentialRampToValueAtTime(0.0005, start + 0.09);
-          osc.connect(g).connect(this.masterGain);
-          osc.start(start);
-          osc.stop(start + 0.1);
-        }
-      }
-
-      // --- Procedural M4A1 Carbine + EOTech Holographic Sight ---
-      function makeSideExtrude(shape, width, bevel = 0.002) {
-        const geo = new THREE.ExtrudeGeometry(shape, {
-          depth: width,
-          bevelEnabled: bevel > 0,
-          bevelThickness: bevel,
-          bevelSize: bevel,
-          bevelSegments: 2,
-          curveSegments: 8
-        });
-        geo.translate(0, 0, -width / 2);
-        geo.rotateY(Math.PI / 2);
-        geo.computeVertexNormals();
-        return geo;
-      }
-
-      function buildM4Carbine() {
-        const root = new THREE.Group();
-        const model = new THREE.Group();
-        root.add(model);
-
-        const receiverMaps = createAnodizedMetalMaps([36, 40, 46], 1);
-        const railMaps = createAnodizedMetalMaps([28, 31, 36], 5);
-        const steelMaps = createAnodizedMetalMaps([64, 68, 74], 11);
-        const polymerMaps = createPolymerMaps(false);
-        const gripMaps = createPolymerMaps(true);
-
-        const receiverMat = new THREE.MeshStandardMaterial({
-          map: receiverMaps.map,
-          roughnessMap: receiverMaps.roughnessMap,
-          normalMap: receiverMaps.normalMap,
-          metalness: 0.78,
-          roughness: 0.42
-        });
-        const railMat = new THREE.MeshStandardMaterial({
-          map: railMaps.map,
-          roughnessMap: railMaps.roughnessMap,
-          normalMap: railMaps.normalMap,
-          metalness: 0.82,
-          roughness: 0.36
-        });
-        const barrelSteelMat = new THREE.MeshStandardMaterial({
-          map: steelMaps.map,
-          roughnessMap: steelMaps.roughnessMap,
-          normalMap: steelMaps.normalMap,
-          metalness: 0.92,
-          roughness: 0.28
-        });
-        const polymerMat = new THREE.MeshStandardMaterial({
-          map: polymerMaps.map,
-          roughnessMap: polymerMaps.roughnessMap,
-          normalMap: polymerMaps.normalMap,
-          metalness: 0.1,
-          roughness: 0.82
-        });
-        const gripMat = new THREE.MeshStandardMaterial({
-          map: gripMaps.map,
-          roughnessMap: gripMaps.roughnessMap,
-          normalMap: gripMaps.normalMap,
-          metalness: 0.08,
-          roughness: 0.9
-        });
-        const tanPolymerMat = new THREE.MeshStandardMaterial({
-          color: 0x5c5344,
-          roughnessMap: polymerMaps.roughnessMap,
-          normalMap: polymerMaps.normalMap,
-          metalness: 0.06,
-          roughness: 0.78
-        });
-        const brassMat = new THREE.MeshStandardMaterial({ color: 0xc9a14a, metalness: 0.95, roughness: 0.22 });
-        const lensMat = new THREE.MeshPhysicalMaterial({
-          color: 0x88b4cc,
-          transparent: true,
-          opacity: 0.18,
-          roughness: 0.05,
-          metalness: 0.1,
-          reflectivity: 0.9,
-          clearcoat: 1,
-          clearcoatRoughness: 0.04,
-          depthWrite: false
-        });
-        const slotMat = new THREE.MeshBasicMaterial({ color: 0x050607 });
-
-        // Lower receiver
-        const lowerShape = new THREE.Shape();
-        lowerShape.moveTo(-0.105, -0.025);
-        lowerShape.lineTo(0.015, -0.025);
-        lowerShape.lineTo(0.032, -0.052);
-        lowerShape.lineTo(0.118, -0.052);
-        lowerShape.lineTo(0.125, -0.002);
-        lowerShape.lineTo(-0.105, -0.002);
-        lowerShape.closePath();
-        model.add(new THREE.Mesh(makeSideExtrude(lowerShape, 0.032, 0.0022), receiverMat));
-
-        const triggerGuard = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 0.058), polymerMat);
-        triggerGuard.position.set(0, -0.048, 0.01);
-        triggerGuard.rotation.x = 0.06;
-        model.add(triggerGuard);
-
-        const trigger = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.022, 0.007), barrelSteelMat);
-        trigger.position.set(0, -0.032, 0.026);
-        trigger.rotation.x = -0.25;
-        model.add(trigger);
-
-        const gripShape = new THREE.Shape();
-        gripShape.moveTo(-0.088, -0.022);
-        gripShape.lineTo(-0.044, -0.022);
-        gripShape.lineTo(-0.068, -0.128);
-        gripShape.lineTo(-0.116, -0.122);
-        gripShape.closePath();
-        model.add(new THREE.Mesh(makeSideExtrude(gripShape, 0.028, 0.003), gripMat));
-
-        const selector = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.042, 10), barrelSteelMat);
-        selector.rotation.z = Math.PI / 2;
-        selector.position.set(0, -0.01, 0.06);
-        model.add(selector);
-
-        // Upper receiver
-        const upperShape = new THREE.Shape();
-        upperShape.moveTo(-0.105, -0.002);
-        upperShape.lineTo(0.125, -0.002);
-        upperShape.lineTo(0.125, 0.042);
-        upperShape.lineTo(-0.095, 0.042);
-        upperShape.lineTo(-0.105, 0.034);
-        upperShape.closePath();
-        model.add(new THREE.Mesh(makeSideExtrude(upperShape, 0.034, 0.0025), receiverMat));
-
-        const fa = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.01, 0.028, 12), receiverMat);
-        fa.rotation.x = Math.PI / 2;
-        fa.rotation.z = -0.35;
-        fa.position.set(0.022, 0.022, 0.044);
-        model.add(fa);
-
-        const deflector = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.018, 0.018), receiverMat);
-        deflector.position.set(0.021, 0.02, 0.015);
-        deflector.rotation.y = 0.35;
-        model.add(deflector);
-
-        const portRecess = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.018, 0.072), slotMat);
-        portRecess.position.set(0.0182, 0.022, -0.038);
-        model.add(portRecess);
-
-        const boltCarrier = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.014, 0.068), barrelSteelMat);
-        boltCarrier.position.set(0.016, 0.022, -0.038);
-        model.add(boltCarrier);
-
-        const chamberPeek = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.018, 8), brassMat);
-        chamberPeek.rotation.x = Math.PI / 2;
-        chamberPeek.position.set(0.015, 0.019, -0.056);
-        model.add(chamberPeek);
-
-        const chargingHandle = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.008, 0.018), barrelSteelMat);
-        chargingHandle.position.set(0, 0.038, 0.105);
-        model.add(chargingHandle);
-
-        // Removable magazine
-        const magazine = new THREE.Group();
-        const magShape = new THREE.Shape();
-        magShape.moveTo(0.042, -0.045);
-        magShape.lineTo(0.108, -0.045);
-        magShape.quadraticCurveTo(0.12, -0.11, 0.132, -0.176);
-        magShape.lineTo(0.066, -0.186);
-        magShape.quadraticCurveTo(0.054, -0.115, 0.042, -0.045);
-        magazine.add(new THREE.Mesh(makeSideExtrude(magShape, 0.024, 0.002), tanPolymerMat));
-        for (let i = 0; i < 4; i++) {
-          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.0285, 0.005, 0.058), polymerMat);
-          rib.position.set(0, -0.085 - i * 0.022, -0.082 - i * 0.004);
-          rib.rotation.x = 0.16;
-          magazine.add(rib);
-        }
-        model.add(magazine);
-
-        // Stock & buffer tube
-        const castleNut = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.014, 12), barrelSteelMat);
-        castleNut.rotation.x = Math.PI / 2;
-        castleNut.position.set(0, 0.018, 0.112);
-        model.add(castleNut);
-
-        const bufferTube = new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0145, 0.19, 14), railMat);
-        bufferTube.rotation.x = Math.PI / 2;
-        bufferTube.position.set(0, 0.018, 0.2);
-        model.add(bufferTube);
-
-        const stockShape = new THREE.Shape();
-        stockShape.moveTo(-0.16, 0.036);
-        stockShape.lineTo(-0.305, 0.034);
-        stockShape.lineTo(-0.312, -0.085);
-        stockShape.lineTo(-0.278, -0.085);
-        stockShape.lineTo(-0.195, -0.016);
-        stockShape.lineTo(-0.16, -0.005);
-        stockShape.closePath();
-        model.add(new THREE.Mesh(makeSideExtrude(stockShape, 0.034, 0.004), polymerMat));
-
-        const buttpad = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.122, 0.016), gripMat);
-        buttpad.position.set(0, -0.026, 0.314);
-        model.add(buttpad);
-
-        // Handguard & angled foregrip
-        const handguard = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.285, 8), railMat);
-        handguard.rotation.x = Math.PI / 2;
-        handguard.rotation.y = Math.PI / 8;
-        handguard.position.set(0, 0.022, -0.268);
-        model.add(handguard);
-
-        for (let i = 0; i < 4; i++) {
-          const zPos = -0.175 - i * 0.06;
-          const slotR = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.011, 0.04), slotMat);
-          slotR.position.set(0.0245, 0.022, zPos);
-          model.add(slotR);
-          const slotL = slotR.clone();
-          slotL.position.x = -0.0245;
-          model.add(slotL);
-        }
-
-        const afgShape = new THREE.Shape();
-        afgShape.moveTo(0.22, -0.002);
-        afgShape.lineTo(0.35, -0.002);
-        afgShape.lineTo(0.33, -0.024);
-        afgShape.lineTo(0.235, -0.048);
-        afgShape.lineTo(0.205, -0.04);
-        afgShape.closePath();
-        model.add(new THREE.Mesh(makeSideExtrude(afgShape, 0.026, 0.003), tanPolymerMat));
-
-        // Top Picatinny rail
-        const railBase = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.008, 0.505), railMat);
-        railBase.position.set(0, 0.046, -0.156);
-        model.add(railBase);
-
-        const lugGeo = new THREE.BoxGeometry(0.0235, 0.0045, 0.0075);
-        const lugs = new THREE.InstancedMesh(lugGeo, railMat, 30);
-        const dummy = new THREE.Object3D();
-        for (let i = 0; i < 30; i++) {
-          dummy.position.set(0, 0.0505, 0.088 - i * 0.0165);
-          dummy.updateMatrix();
-          lugs.setMatrixAt(i, dummy.matrix);
-        }
-        model.add(lugs);
-
-        const frontSight = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.011, 0.032), polymerMat);
-        frontSight.position.set(0, 0.056, -0.39);
-        model.add(frontSight);
-
-        // Barrel & flash hider
-        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.24, 14), barrelSteelMat);
-        barrel.rotation.x = Math.PI / 2;
-        barrel.position.set(0, 0.022, -0.45);
-        model.add(barrel);
-
-        const flashHider = new THREE.Mesh(new THREE.CylinderGeometry(0.0118, 0.0108, 0.058, 12), barrelSteelMat);
-        flashHider.rotation.x = Math.PI / 2;
-        flashHider.position.set(0, 0.022, -0.585);
-        model.add(flashHider);
-
-        const bore = new THREE.Mesh(new THREE.CircleGeometry(0.0068, 12), slotMat);
-        bore.position.set(0, 0.022, -0.6145);
-        bore.rotation.y = Math.PI;
-        model.add(bore);
-
-        for (let i = 0; i < 4; i++) {
-          const port = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.026), slotMat);
-          const angle = (i * Math.PI) / 2 + Math.PI / 4;
-          port.position.set(Math.cos(angle) * 0.0105, 0.022 + Math.sin(angle) * 0.0105, -0.588);
-          port.rotation.z = angle;
-          model.add(port);
-        }
-
-        // PEQ-15 tactical laser box
-        const peq = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.024, 0.072), tanPolymerMat);
-        peq.position.set(0.036, 0.026, -0.34);
-        model.add(peq);
-
-        const laserEmitterMat = new THREE.MeshBasicMaterial({ color: 0x22ff66 });
-        const laserEmitter = new THREE.Mesh(new THREE.CircleGeometry(0.0035, 10), laserEmitterMat);
-        laserEmitter.position.set(0.036, 0.026, -0.3765);
-        laserEmitter.rotation.y = Math.PI;
-        model.add(laserEmitter);
-
-        const laserBeamGeo = new THREE.CylinderGeometry(0.0007, 0.0014, 14, 6);
-        laserBeamGeo.rotateX(Math.PI / 2);
-        laserBeamGeo.translate(0, 0, -7);
-        const laserBeamMat = new THREE.MeshBasicMaterial({
-          color: 0x22ff66,
-          transparent: true,
-          opacity: 0.24,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        });
-        const laserBeam = new THREE.Mesh(laserBeamGeo, laserBeamMat);
-        laserBeam.position.set(0.036, 0.026, -0.377);
-        model.add(laserBeam);
-
-        const laserDotMat = new THREE.MeshBasicMaterial({
-          color: 0x22ff66,
-          transparent: true,
-          opacity: 0.9,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        });
-        const laserDot = new THREE.Mesh(new THREE.CircleGeometry(0.028, 12), laserDotMat);
-        laserDot.position.set(0.012, 0.008, -7.5);
-        model.add(laserDot);
-
-        // EOTech Holographic Sight
-        const holoGroup = new THREE.Group();
-        holoGroup.position.set(0, 0.052, -0.025);
-        model.add(holoGroup);
-
-        const holoBase = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.016, 0.088), railMat);
-        holoBase.position.set(0, 0.008, 0);
-        holoGroup.add(holoBase);
-
-        const batteryBox = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.02, 0.042), polymerMat);
-        batteryBox.position.set(0, 0.024, -0.038);
-        holoGroup.add(batteryBox);
-
-        const wallThick = 0.0048;
-        const winW = 0.04;
-        const winH = 0.042;
-        const hoodDepth = 0.044;
-        const hoodYCenter = 0.016 + winH / 2;
-
-        const sideLeft = new THREE.Mesh(new THREE.BoxGeometry(wallThick, winH + 0.004, hoodDepth), railMat);
-        sideLeft.position.set(-(winW / 2 + wallThick / 2), hoodYCenter, 0.014);
-        holoGroup.add(sideLeft);
-
-        const sideRight = sideLeft.clone();
-        sideRight.position.x = winW / 2 + wallThick / 2;
-        holoGroup.add(sideRight);
-
-        const topHood = new THREE.Mesh(new THREE.BoxGeometry(winW + wallThick * 2, wallThick, hoodDepth), railMat);
-        topHood.position.set(0, 0.016 + winH + wallThick / 2, 0.014);
-        holoGroup.add(topHood);
-
-        const lens = new THREE.Mesh(new THREE.PlaneGeometry(winW - 0.001, winH - 0.001), lensMat);
-        lens.position.set(0, hoodYCenter, 0.016);
-        holoGroup.add(lens);
-
-        const reticleMat = new THREE.MeshBasicMaterial({
-          map: createHoloReticleTexture(),
-          color: 0xff3b2f,
-          transparent: true,
-          opacity: 0.95,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          toneMapped: false
-        });
-        const reticleMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.027, 0.027), reticleMat);
-        reticleMesh.position.set(0, hoodYCenter, 0.012);
-        holoGroup.add(reticleMesh);
-
-        const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.01, 10), barrelSteelMat);
-        knob.rotation.z = Math.PI / 2;
-        knob.position.set(0.028, 0.036, 0.014);
-        holoGroup.add(knob);
-
-        const muzzleTip = new THREE.Object3D();
-        muzzleTip.position.set(0, 0.022, -0.625);
-        model.add(muzzleTip);
-
-        const ejectionPort = new THREE.Object3D();
-        ejectionPort.position.set(0.025, 0.024, -0.038);
-        model.add(ejectionPort);
-
-        return {
-          root,
-          boltCarrier,
-          magazine,
-          chargingHandle,
-          muzzleTip,
-          ejectionPort,
-          adsOffsetY: 0.052 + hoodYCenter,
-          setColors(retHex, laserHex) {
-            reticleMat.color.setHex(retHex);
-            laserBeamMat.color.setHex(laserHex);
-            laserDotMat.color.setHex(laserHex);
-            laserEmitterMat.color.setHex(laserHex);
-          },
-          setLaserVisible(vis) {
-            laserBeam.visible = vis;
-            laserDot.visible = vis;
-          },
-          setReticleIntensity(blend) {
-            reticleMat.opacity = 0.22 + 0.78 * Math.pow(blend, 1.8);
-          }
-        };
-      }
-
-      // --- Pooled VFX ---
-      class CombatVfx {
-        constructor(scene, muzzleAnchor) {
-          const flashMat = new THREE.SpriteMaterial({
-            map: createMuzzleFlashTexture(),
-            transparent: true,
-            opacity: 0,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-            toneMapped: false
-          });
-          this.muzzleFlash = new THREE.Sprite(flashMat);
-          this.muzzleFlash.scale.set(0.18, 0.18, 1);
-          muzzleAnchor.add(this.muzzleFlash);
-
-          this.flashLight = new THREE.PointLight(0xffaa44, 0, 1.4, 2);
-          this.flashLight.position.set(0, 0.02, -0.02);
-          muzzleAnchor.add(this.flashLight);
-          this.flashTimer = 0;
-
-          const shellGeo = new THREE.CylinderGeometry(0.0042, 0.0048, 0.024, 8);
-          shellGeo.rotateZ(Math.PI / 2);
-          const shellMat = new THREE.MeshStandardMaterial({ color: 0xd9b252, metalness: 0.94, roughness: 0.24 });
-          this.shells = [];
-          for (let i = 0; i < 16; i++) {
-            const m = new THREE.Mesh(shellGeo, shellMat);
-            m.visible = false;
-            scene.add(m);
-            this.shells.push({ mesh: m, vel: new THREE.Vector3(), spin: new THREE.Vector3(), life: 0 });
-          }
-
-          const tracerGeo = new THREE.CylinderGeometry(0.0028, 0.0028, 0.48, 6);
-          tracerGeo.rotateX(Math.PI / 2);
-          const tracerMat = new THREE.MeshBasicMaterial({
-            color: 0xffdf99,
-            transparent: true,
-            opacity: 0.85,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-            toneMapped: false
-          });
-          this.tracers = [];
-          for (let i = 0; i < 10; i++) {
-            const m = new THREE.Mesh(tracerGeo, tracerMat);
-            m.visible = false;
-            scene.add(m);
-            this.tracers.push({ mesh: m, vel: new THREE.Vector3(), life: 0 });
-          }
-
-          const smokeTex = createSmokePuffTexture();
-          this.smokes = [];
-          for (let i = 0; i < 14; i++) {
-            const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, opacity: 0, depthWrite: false }));
-            sp.visible = false;
-            scene.add(sp);
-            this.smokes.push({ sprite: sp, vel: new THREE.Vector3(), life: 0, maxLife: 0.52 });
-          }
-
-          this.sc = 0;
-          this.tc = 0;
-          this.mc = 0;
-          this.tmpPos = new THREE.Vector3();
-          this.tmpDir = new THREE.Vector3();
-          this.tmpQuat = new THREE.Quaternion();
-        }
-        triggerShot(muzzle, ejection) {
-          this.flashTimer = 0.045;
-          const s = 0.16 + Math.random() * 0.09;
-          this.muzzleFlash.scale.set(s, s, 1);
-          this.muzzleFlash.material.rotation = Math.random() * Math.PI * 2;
-          this.muzzleFlash.material.opacity = 1;
-          this.flashLight.intensity = 6.5;
-
-          ejection.getWorldPosition(this.tmpPos);
-          ejection.getWorldQuaternion(this.tmpQuat);
-          const sh = this.shells[this.sc];
-          this.sc = (this.sc + 1) % this.shells.length;
-          sh.mesh.visible = true;
-          sh.mesh.position.copy(this.tmpPos);
-          sh.mesh.quaternion.copy(this.tmpQuat);
-          sh.vel.set(1.15 + Math.random() * 0.45, 0.72 + Math.random() * 0.35, 0.22 + Math.random() * 0.22).applyQuaternion(this.tmpQuat);
-          sh.spin.set(14 + Math.random() * 12, 22 + Math.random() * 10, 8 + Math.random() * 10);
-          sh.life = 0.85;
-
-          muzzle.getWorldPosition(this.tmpPos);
-          muzzle.getWorldQuaternion(this.tmpQuat);
-          this.tmpDir.set(0, 0, -1).applyQuaternion(this.tmpQuat).normalize();
-          const tr = this.tracers[this.tc];
-          this.tc = (this.tc + 1) % this.tracers.length;
-          tr.mesh.visible = true;
-          tr.mesh.position.copy(this.tmpPos).addScaledVector(this.tmpDir, 0.35);
-          tr.mesh.quaternion.copy(this.tmpQuat);
-          tr.vel.copy(this.tmpDir).multiplyScalar(58);
-          tr.life = 0.26;
-
-          const sm = this.smokes[this.mc];
-          this.mc = (this.mc + 1) % this.smokes.length;
-          sm.sprite.visible = true;
-          sm.sprite.position.copy(this.tmpPos);
-          sm.sprite.scale.set(0.06, 0.06, 1);
-          sm.vel.set((Math.random() - 0.5) * 0.14, 0.28 + Math.random() * 0.16, -0.42 - Math.random() * 0.25).applyQuaternion(this.tmpQuat);
-          sm.life = 0.52;
-        }
-        update(dt) {
-          if (this.flashTimer > 0) {
-            this.flashTimer = Math.max(0, this.flashTimer - dt);
-            const r = this.flashTimer / 0.045;
-            this.muzzleFlash.material.opacity = r;
-            this.flashLight.intensity = r * 6.5;
-          }
-          for (const sh of this.shells) {
-            if (sh.life <= 0) continue;
-            sh.life -= dt;
-            if (sh.life <= 0) { sh.mesh.visible = false; continue; }
-            sh.vel.y -= 9.8 * dt;
-            sh.mesh.position.addScaledVector(sh.vel, dt);
-            sh.mesh.rotation.x += sh.spin.x * dt;
-            sh.mesh.rotation.y += sh.spin.y * dt;
-            sh.mesh.rotation.z += sh.spin.z * dt;
-          }
-          for (const tr of this.tracers) {
-            if (tr.life <= 0) continue;
-            tr.life -= dt;
-            if (tr.life <= 0) { tr.mesh.visible = false; continue; }
-            tr.mesh.position.addScaledVector(tr.vel, dt);
-          }
-          for (const sm of this.smokes) {
-            if (sm.life <= 0) continue;
-            sm.life -= dt;
-            if (sm.life <= 0) { sm.sprite.visible = false; continue; }
-            const p = 1 - sm.life / sm.maxLife;
-            sm.sprite.position.addScaledVector(sm.vel, dt);
-            const sz = 0.06 + p * 0.26;
-            sm.sprite.scale.set(sz, sz, 1);
-            sm.sprite.material.opacity = (1 - p) * 0.42;
-          }
-        }
-      }
-
-      // --- Rear Camera + Live 1 Hz Environment Reflections ---
-      class CameraBackdrop {
-        constructor(videoEl, renderer) {
-          this.video = videoEl;
-          this.active = false;
-          this.canvas = document.createElement('canvas');
-          this.canvas.width = 128;
-          this.canvas.height = 64;
-          this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
-          this.envTex = new THREE.CanvasTexture(this.canvas);
-          this.envTex.colorSpace = THREE.SRGBColorSpace;
-          this.envTex.mapping = THREE.EquirectangularReflectionMapping;
-          this.pmrem = new THREE.PMREMGenerator(renderer);
-          this.pmrem.compileEquirectangularShader();
-          this.currentRT = null;
-          this.lastTime = 0;
-
-          const g = this.ctx.createLinearGradient(0, 0, 0, 64);
-          g.addColorStop(0, '#6a7f96');
-          g.addColorStop(0.45, '#3b434d');
-          g.addColorStop(0.55, '#2b2824');
-          g.addColorStop(1, '#14171a');
-          this.ctx.fillStyle = g;
-          this.ctx.fillRect(0, 0, 128, 64);
-          this.envTex.needsUpdate = true;
-        }
-        async start() {
-          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            return 'Camera unavailable (use HTTPS). Test range active.';
-          }
-          try {
-            const stream = await navigator.mediaDevices.getUserMedia({
-              video: {
-                facingMode: { ideal: 'environment' },
-                width: { ideal: 1280, max: 1920 },
-                height: { ideal: 720, max: 1080 },
-                frameRate: { ideal: 30, max: 60 }
-              },
-              audio: false
-            });
-            this.video.srcObject = stream;
-            await this.video.play();
-            this.active = true;
-            document.getElementById('fallback-bg').setAttribute('hidden', 'true');
-            const s = stream.getVideoTracks()[0].getSettings();
-            return `Live AR (${s.width || '?'}×${s.height || '?'})`;
-          } catch (err) {
-            this.active = false;
-            return `Camera off (${err && err.message ? err.message : 'denied'}). Test range active.`;
-          }
-        }
-        refreshIfDue(nowMs, scene) {
-          if (this.currentRT && nowMs - this.lastTime < 1000) return null;
-          this.lastTime = nowMs;
-          let avgLuma = 0.5;
-          if (this.active && this.video.readyState >= 2) {
-            this.ctx.drawImage(this.video, 0, 10, 128, 44);
-            this.ctx.fillStyle = 'rgba(220,232,245,0.22)';
-            this.ctx.fillRect(0, 0, 128, 12);
-            this.ctx.fillStyle = 'rgba(28,24,20,0.45)';
-            this.ctx.fillRect(0, 52, 128, 12);
-            const pixels = this.ctx.getImageData(0, 16, 128, 32).data;
-            let sum = 0;
-            let count = 0;
-            for (let i = 0; i < pixels.length; i += 64) {
-              sum += (0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]) / 255;
-              count++;
-            }
-            avgLuma = count > 0 ? sum / count : 0.5;
-            this.envTex.needsUpdate = true;
-          }
-          const next = this.pmrem.fromEquirectangular(this.envTex);
-          scene.environment = next.texture;
-          if (this.currentRT) this.currentRT.dispose();
-          this.currentRT = next;
-          return avgLuma;
-        }
-      }
-
-      // --- State & App Setup ---
-      let playerClass = 'military';
-      let handedness = 'right';
-      let fireMode = 'auto';
-      let acoustic = 'outdoor';
-      let quality = 'auto';
-      let tagColor = 'red';
-      let laserOn = true;
-      let soundOn = true;
-      let ads = false;
-      let gunHidden = false;
-      let started = false;
-
-      let ammoMag = CLASS_PROFILES[playerClass].magSize;
-      let ammoReserve = CLASS_PROFILES[playerClass].reserveMax;
-      let reloading = false;
-      let reloadTimer = 0;
-
-      let firingHeld = false;
-      let semiFired = false;
-      let shotCooldown = 0;
-      let recoilZ = 0;
-      let recoilPitch = 0;
-      let recoilYaw = 0;
-      let boltKick = 0;
-      let adsBlend = 0;
-      let cameraKick = 0;
-
-      let headingDeg = null;
-      let lastBeta = null;
-      let lastGamma = null;
-      let gyroSwayX = 0;
-      let gyroSwayY = 0;
-
-      let cameraStatus = 'Waiting…';
-      let fpsFrames = 0;
-      let fpsLastTime = performance.now();
-      let currentFps = 60;
-      let autoLowStreak = 0;
-      let pixelRatioCap = 1.5;
-
-      const canvas = document.getElementById('game-canvas');
-      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
-      renderer.setClearColor(0x000000, 0);
-
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.02, 40);
-      scene.add(camera);
-
-      const hemiLight = new THREE.HemisphereLight(0xdce8f8, 0x3b332b, 1.15);
-      const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
-      keyLight.position.set(1.4, 2.2, 1.8);
-      const rimLight = new THREE.DirectionalLight(0x9bc4f0, 0.85);
-      rimLight.position.set(-1.6, 0.9, -1.2);
-      scene.add(hemiLight, keyLight, rimLight);
-
-      const audio = new TacticalAudio();
-      const backdrop = new CameraBackdrop(document.getElementById('camera-feed'), renderer);
-      const m4 = buildM4Carbine();
-      camera.add(m4.root);
-      const vfx = new CombatVfx(scene, m4.muzzleTip);
-
-      function applyProfileVisuals() {
-        const p = CLASS_PROFILES[playerClass];
-        m4.setColors(p.reticleColor, p.laserColor);
-        m4.setLaserVisible(laserOn && !gunHidden);
-      }
-      applyProfileVisuals();
-
-      function resize() {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap));
-        renderer.setSize(w, h, false);
-      }
-      window.addEventListener('resize', resize);
-      resize();
-
-      // --- HUD Sync ---
-      const hudRoot = document.getElementById('hud');
-      const startOverlay = document.getElementById('start-overlay');
-      const menuDrawer = document.getElementById('menu-drawer');
-      const reticle = document.getElementById('reticle');
-      const ammoMagEl = document.getElementById('ammo-mag');
-      const ammoReserveEl = document.getElementById('ammo-reserve');
-      const reloadHint = document.getElementById('reload-hint');
-      const roleBadge = document.getElementById('role-badge');
-      const fpsBadge = document.getElementById('fps-badge');
-      const headingEl = document.getElementById('compass-heading');
-      const btnMode = document.getElementById('btn-mode');
-      const btnAds = document.getElementById('btn-ads');
-      const btnLaser = document.getElementById('btn-laser');
-      const btnSound = document.getElementById('btn-sound');
-      const btnShowGun = document.getElementById('btn-show-gun');
-      const dockControls = document.getElementById('dock-controls');
-      const camStatusEl = document.getElementById('camera-status');
-      const screenFx = document.getElementById('screen-fx');
-      const fireBtn = document.getElementById('btn-fire');
-
-      function syncActive(sel, key, val) {
-        document.querySelectorAll(sel).forEach((el) => el.classList.toggle('active', el.dataset[key] === val));
-      }
-
-      function pushHud() {
-        hudRoot.dataset.hand = handedness;
-        ammoMagEl.textContent = String(ammoMag).padStart(2, '0');
-        ammoMagEl.classList.toggle('low', ammoMag <= 6);
-        ammoReserveEl.textContent = String(ammoReserve);
-        reloadHint.hidden = !reloading;
-        btnMode.textContent = fireMode.toUpperCase();
-        btnAds.classList.toggle('active', ads);
-        reticle.classList.toggle('hidden', ads || gunHidden);
-        dockControls.hidden = gunHidden;
-        btnShowGun.hidden = !gunHidden;
-        roleBadge.textContent = playerClass.toUpperCase();
-        roleBadge.className = `badge ${playerClass}`;
-        fpsBadge.textContent = `${currentFps} FPS`;
-        camStatusEl.textContent = `Camera: ${cameraStatus}`;
-        btnLaser.textContent = `LASER: ${laserOn ? 'ON' : 'OFF'}`;
-        btnLaser.classList.toggle('active', laserOn);
-        btnSound.textContent = `AUDIO: ${soundOn ? 'ON' : 'OFF'}`;
-        btnSound.classList.toggle('active', soundOn);
-        if (headingDeg !== null) {
-          const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-          headingEl.textContent = `${String(Math.round(headingDeg)).padStart(3, '0')}° ${dirs[Math.round(headingDeg / 45) % 8]}`;
-        } else {
-          headingEl.textContent = 'AR AIM';
-        }
-        syncActive('[data-class]', 'class', playerClass);
-        syncActive('[data-hand]', 'hand', handedness);
-        syncActive('[data-set-class]', 'setClass', playerClass);
-        syncActive('[data-set-hand]', 'setHand', handedness);
-        syncActive('[data-set-env]', 'setEnv', acoustic);
-        syncActive('[data-set-quality]', 'setQuality', quality);
-        syncActive('[data-set-tag]', 'setTag', tagColor);
-      }
-
-      function tryReload() {
-        const p = CLASS_PROFILES[playerClass];
-        if (reloading || ammoMag >= p.magSize || ammoReserve <= 0 || gunHidden) return;
-        reloading = true;
-        reloadTimer = p.reloadDuration;
-        ads = false;
-        audio.playReloadSequence(p.reloadDuration);
-        pushHud();
-      }
-
-      function fireSingleRound() {
-        const p = CLASS_PROFILES[playerClass];
-        if (gunHidden || reloading) return;
-        if (ammoMag <= 0) {
-          audio.playDryFire();
-          tryReload();
-          return;
-        }
-        ammoMag--;
-        shotCooldown = 60 / p.rpm;
-        const adsFactor = 1 - adsBlend * 0.42;
-        recoilZ = Math.min(0.085, recoilZ + p.recoilKickZ * adsFactor);
-        recoilPitch = Math.min(0.18, recoilPitch + p.recoilPitch * adsFactor);
-        recoilYaw += (Math.random() - 0.5) * 2 * p.recoilYawRand * adsFactor;
-        boltKick = 0.052;
-        cameraKick = Math.min(0.014, cameraKick + (playerClass === 'military' ? 0.0045 : 0.0085));
-        audio.playShot();
-        vfx.triggerShot(m4.muzzleTip, m4.ejectionPort);
-        screenFx.classList.remove('shot');
-        void screenFx.offsetWidth;
-        screenFx.classList.add('shot');
-        pushHud();
-        if (ammoMag === 0 && ammoReserve > 0) {
-          setTimeout(() => { if (ammoMag === 0) tryReload(); }, 180);
-        }
-      }
-
-      async function lockLandscapeAndWake() {
-        try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch {}
-        try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch {}
-        try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch {}
-      }
-
-      function enableGyro() {
-        window.addEventListener('deviceorientation', (e) => {
-          if (typeof e.alpha === 'number') headingDeg = (360 - e.alpha) % 360;
-          if (typeof e.beta === 'number' && typeof e.gamma === 'number') {
-            if (lastBeta !== null && lastGamma !== null) {
-              const db = Math.max(-8, Math.min(8, e.beta - lastBeta));
-              const dg = Math.max(-8, Math.min(8, e.gamma - lastGamma));
-              gyroSwayX = Math.max(-0.025, Math.min(0.025, gyroSwayX - dg * 0.0012));
-              gyroSwayY = Math.max(-0.02, Math.min(0.02, gyroSwayY + db * 0.0012));
-            }
-            lastBeta = e.beta;
-            lastGamma = e.gamma;
-          }
-        });
-      }
-
-      // Wire controls
-      document.querySelectorAll('.class-opt').forEach((b) =>
-        b.addEventListener('click', () => {
-          playerClass = b.dataset.class;
-          ammoMag = CLASS_PROFILES[playerClass].magSize;
-          ammoReserve = CLASS_PROFILES[playerClass].reserveMax;
-          applyProfileVisuals();
-          pushHud();
-        })
-      );
-      document.querySelectorAll('.hand-opt').forEach((b) =>
-        b.addEventListener('click', () => { handedness = b.dataset.hand; pushHud(); })
-      );
-      document.getElementById('enter-btn').addEventListener('click', () => {
-        startOverlay.hidden = true;
-        hudRoot.hidden = false;
-        started = true;
-        audio.unlock();
-        lockLandscapeAndWake();
-        enableGyro();
-        backdrop.start().then((s) => { cameraStatus = s; pushHud(); });
-        pushHud();
-      });
-
-      fireBtn.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        fireBtn.setPointerCapture(e.pointerId);
-        fireBtn.classList.add('active');
-        audio.unlock();
-        firingHeld = true;
-        semiFired = false;
-        if (fireMode === 'semi') { fireSingleRound(); semiFired = true; }
-      });
-      const stopFire = () => { fireBtn.classList.remove('active'); firingHeld = false; semiFired = false; };
-      fireBtn.addEventListener('pointerup', stopFire);
-      fireBtn.addEventListener('pointercancel', stopFire);
-      fireBtn.addEventListener('lostpointercapture', stopFire);
-
-      btnAds.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        if (reloading || gunHidden) return;
-        ads = !ads;
-        audio.playSelectorSwitch();
-        pushHud();
-      });
-      document.getElementById('btn-reload').addEventListener('pointerdown', (e) => { e.preventDefault(); audio.unlock(); tryReload(); });
-      btnMode.addEventListener('pointerdown', (e) => { e.preventDefault(); fireMode = fireMode === 'auto' ? 'semi' : 'auto'; audio.playSelectorSwitch(); pushHud(); });
-      document.getElementById('btn-hand').addEventListener('click', () => { handedness = handedness === 'right' ? 'left' : 'right'; pushHud(); });
-      document.getElementById('btn-hide').addEventListener('click', () => {
-        gunHidden = true; ads = false; firingHeld = false; m4.root.visible = false; m4.setLaserVisible(false); pushHud();
-      });
-      btnShowGun.addEventListener('click', () => {
-        gunHidden = false; m4.root.visible = true; m4.setLaserVisible(laserOn); pushHud();
-      });
-      document.getElementById('btn-menu').addEventListener('click', () => { menuDrawer.hidden = false; });
-      document.getElementById('btn-close-menu').addEventListener('click', () => { menuDrawer.hidden = true; });
-
-      document.querySelectorAll('[data-set-class]').forEach((b) =>
-        b.addEventListener('click', () => {
-          playerClass = b.dataset.setClass;
-          const p = CLASS_PROFILES[playerClass];
-          ammoMag = Math.min(ammoMag, p.magSize);
-          ammoReserve = p.reserveMax;
-          reloading = false;
-          applyProfileVisuals();
-          pushHud();
-        })
-      );
-      document.querySelectorAll('[data-set-hand]').forEach((b) =>
-        b.addEventListener('click', () => { handedness = b.dataset.setHand; pushHud(); })
-      );
-      document.querySelectorAll('[data-set-env]').forEach((b) =>
-        b.addEventListener('click', () => { acoustic = b.dataset.setEnv; audio.setAcoustic(acoustic); pushHud(); })
-      );
-      document.querySelectorAll('[data-set-quality]').forEach((b) =>
-        b.addEventListener('click', () => {
-          quality = b.dataset.setQuality;
-          pixelRatioCap = quality === 'high' ? 1.75 : quality === 'balanced' ? 1.25 : quality === 'low' ? 0.95 : 1.4;
-          resize();
-          pushHud();
-        })
-      );
-      document.querySelectorAll('[data-set-tag]').forEach((b) =>
-        b.addEventListener('click', () => { tagColor = b.dataset.setTag; pushHud(); })
-      );
-      btnLaser.addEventListener('click', () => { laserOn = !laserOn; m4.setLaserVisible(laserOn && !gunHidden); audio.playSelectorSwitch(); pushHud(); });
-      btnSound.addEventListener('click', () => { soundOn = !soundOn; audio.setEnabled(soundOn); pushHud(); });
-      document.getElementById('btn-resupply').addEventListener('click', () => {
-        const p = CLASS_PROFILES[playerClass];
-        ammoMag = p.magSize; ammoReserve = p.reserveMax; reloading = false; audio.playSelectorSwitch(); pushHud();
-      });
-
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden) { firingHeld = false; semiFired = false; }
-      });
-
-      pushHud();
-
-      // --- Render Loop ---
-      let prevTime = performance.now();
-      const tmpHip = new THREE.Vector3();
-      const tmpAds = new THREE.Vector3();
-
-      function animate(now) {
-        requestAnimationFrame(animate);
-        const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
-        prevTime = now;
-
-        const luma = backdrop.refreshIfDue(now, scene);
-        if (luma !== null) {
-          const c = Math.max(0.28, Math.min(1.0, luma * 1.35));
-          hemiLight.intensity = 0.72 + c * 0.9;
-          keyLight.intensity = 1.25 + c * 1.35;
-        }
-
-        const profile = CLASS_PROFILES[playerClass];
-        if (reloading) {
-          reloadTimer -= dt;
-          const progress = 1 - Math.max(0, reloadTimer / profile.reloadDuration);
-          if (progress < 0.35) {
-            const t = progress / 0.35;
-            m4.magazine.position.set(0, -t * 0.16, t * 0.04);
-            m4.magazine.rotation.x = t * 0.28;
-          } else if (progress < 0.65) {
-            const t = (progress - 0.35) / 0.3;
-            m4.magazine.position.set(0, -(1 - t) * 0.16, (1 - t) * 0.04);
-            m4.magazine.rotation.x = (1 - t) * 0.28;
-          } else {
-            m4.magazine.position.set(0, 0, 0);
-            m4.magazine.rotation.set(0, 0, 0);
-          }
-          if (progress > 0.74 && progress < 0.92) {
-            const t = Math.sin(((progress - 0.74) / 0.18) * Math.PI);
-            m4.chargingHandle.position.z = 0.105 + t * 0.055;
-            boltKick = Math.max(boltKick, t * 0.05);
-          } else {
-            m4.chargingHandle.position.z = 0.105;
-          }
-          if (reloadTimer <= 0) {
-            const load = Math.min(profile.magSize - ammoMag, ammoReserve);
-            ammoMag += load;
-            ammoReserve -= load;
-            reloading = false;
-            m4.magazine.position.set(0, 0, 0);
-            m4.magazine.rotation.set(0, 0, 0);
-            m4.chargingHandle.position.z = 0.105;
-            pushHud();
-          }
-        }
-
-        if (shotCooldown > 0) shotCooldown -= dt;
-        if (started && firingHeld && fireMode === 'auto' && !semiFired && shotCooldown <= 0) {
-          fireSingleRound();
-        }
-
-        const recLerp = Math.min(1, profile.recoilRecovery * dt);
-        recoilZ *= 1 - recLerp;
-        recoilPitch *= 1 - recLerp;
-        recoilYaw *= 1 - recLerp;
-        boltKick *= 1 - Math.min(1, 24 * dt);
-        cameraKick *= 1 - Math.min(1, 18 * dt);
-        gyroSwayX *= 1 - Math.min(1, 6 * dt);
-        gyroSwayY *= 1 - Math.min(1, 6 * dt);
-
-        m4.boltCarrier.position.z = -0.038 + boltKick;
-
-        const targetAds = ads && !reloading && !gunHidden ? 1 : 0;
-        adsBlend += (targetAds - adsBlend) * Math.min(1, profile.adsSpeed * dt);
-        m4.setReticleIntensity(adsBlend);
-
-        const side = handedness === 'right' ? 1 : -1;
-        tmpHip.set(0.145 * side, -0.158, -0.34);
-        tmpAds.set(0, -m4.adsOffsetY, -0.2);
-        const tSec = now * 0.001;
-        const swayScale = profile.swayAmp * (1 - adsBlend * 0.65);
-        const reloadTilt = reloading ? Math.sin((1 - reloadTimer / profile.reloadDuration) * Math.PI) : 0;
-
-        m4.root.position.lerpVectors(tmpHip, tmpAds, adsBlend);
-        m4.root.position.x += Math.sin(tSec * 1.45) * swayScale + gyroSwayX - reloadTilt * 0.04 * side;
-        m4.root.position.y += Math.cos(tSec * 2.9) * swayScale * 0.7 + gyroSwayY - reloadTilt * 0.06;
-        m4.root.position.z += recoilZ;
-
-        m4.root.rotation.set(
-          recoilPitch - reloadTilt * 0.24,
-          -0.055 * side * (1 - adsBlend) + recoilYaw,
-          -0.06 * side * (1 - adsBlend) + reloadTilt * 0.42 * side
-        );
-
-        camera.fov = 58 - adsBlend * 11;
-        camera.updateProjectionMatrix();
-        camera.rotation.x = cameraKick;
-
-        vfx.update(dt);
-        renderer.render(scene, camera);
-
-        fpsFrames++;
-        if (now - fpsLastTime >= 750) {
-          currentFps = Math.round((fpsFrames * 1000) / (now - fpsLastTime));
-          fpsFrames = 0;
-          fpsLastTime = now;
-          if (quality === 'auto' && started) {
-            if (currentFps < 28) {
-              autoLowStreak++;
-              if (autoLowStreak >= 4 && pixelRatioCap > 0.95) {
-                pixelRatioCap = Math.max(0.95, pixelRatioCap - 0.25);
-                resize();
-                autoLowStreak = 0;
-              }
-            } else {
-              autoLowStreak = 0;
-            }
-          }
-          if (started) pushHud();
-        }
-      }
-
-      requestAnimationFrame(animate);
-    </script>
-  </body>
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<meta name="theme-color" content="#0a0e12"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<title>5G War — AR Combat</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+<style>
+:root{--bg:#070b0f;--p:rgba(10,15,21,.64);--b:rgba(255,255,255,.17);--a:#00e5a0;--m:#3be898;--c:#ffb038;--d:#ff4747;--t:#eef3f7;--mu:#98a6b3;--sl:max(10px,env(safe-area-inset-left));--sr:max(10px,env(safe-area-inset-right));--st:max(10px,env(safe-area-inset-top));--sb:max(10px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body,#app{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--t);font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#cam,#fbg,#vc,#gc,#fx{position:fixed;inset:0;width:100%;height:100%;display:block}
+#cam{object-fit:cover;z-index:0}
+#fbg{z-index:0;background:linear-gradient(rgba(0,229,160,.06) 1px,transparent 1px) 0 0/42px 42px,linear-gradient(90deg,rgba(0,229,160,.06) 1px,transparent 1px) 0 0/42px 42px,radial-gradient(circle at 50% 42%,#1d2834,#0d131a 62%,#05070a)}
+#vc{z-index:1;pointer-events:none}
+#gc{z-index:2;pointer-events:none}
+#fx{z-index:3;pointer-events:none;box-shadow:inset 0 0 80px rgba(0,0,0,.4)}
+#fx.shot{animation:mv .09s ease-out}
+#fx.scan{animation:sp .65s ease-out}
+@keyframes mv{0%{box-shadow:inset 0 0 110px rgba(255,190,80,.28)}100%{box-shadow:inset 0 0 80px rgba(0,0,0,.4)}}
+@keyframes sp{0%{box-shadow:inset 0 0 130px rgba(0,229,160,.48)}100%{box-shadow:inset 0 0 80px rgba(0,0,0,.4)}}
+#eb{display:none;position:fixed;top:10px;left:12px;right:12px;z-index:99;background:rgba(140,20,20,.94);color:#fff;font-size:12px;padding:10px;border-radius:8px;border:1px solid #f88}
+#so,#md{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:14px}
+#so{z-index:30;overflow-y:auto;background:radial-gradient(circle,rgba(16,24,34,.88),rgba(4,7,10,.97))}
+#md{z-index:35;background:rgba(3,6,9,.76);pointer-events:auto}
+#so[hidden],#hud[hidden],#md[hidden]{display:none}
+.card,.sheet{width:min(540px,100%);background:rgba(12,18,26,.9);border:1px solid var(--b);border-radius:15px;padding:16px 18px;backdrop-filter:blur(10px)}
+.card{text-align:center}.sheet{max-height:92vh;overflow-y:auto}
+.tag{font-size:10.5px;letter-spacing:.2em;color:var(--a);font-weight:700}
+h1{margin:4px 0 6px;font-size:clamp(30px,6vw,44px);letter-spacing:.08em}h1 span{color:var(--a)}
+.sub,.note,.st{font-size:11.5px;color:var(--mu);margin:0 0 12px}.note{margin:10px 0 0;font-size:10.5px}.st{margin:6px 0 0;text-align:center;font-size:10.5px}
+.cp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:9px}
+.co,.po,.sb,.tb{background:rgba(255,255,255,.04);border:1px solid var(--b);border-radius:9px;color:var(--t);padding:8px;font-size:11.5px;font-weight:700}
+.co{display:flex;flex-direction:column;gap:2px}.co span{font-size:10.5px;color:var(--mu);font-weight:400}
+.co.on,.po.on,.sb.on,.tb.on,.cc.on{border-color:var(--a);background:rgba(0,229,160,.18);color:var(--a)}
+.pr,.sr{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}.po,.sb,.tb{flex:1;min-width:70px}
+#enter{width:100%;border:0;border-radius:10px;padding:13px;background:linear-gradient(90deg,#00c98d,#00e5a0);color:#04130d;font-size:15px;font-weight:800;letter-spacing:.1em}
+#hud{position:fixed;inset:0;z-index:10;pointer-events:none}
+#top{position:absolute;top:var(--st);left:50%;transform:translateX(-50%);display:flex;gap:5px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px);pointer-events:auto}
+.tp{padding:4px 10px;background:var(--p);border:1px solid var(--b);border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.07em;backdrop-filter:blur(6px);white-space:nowrap;color:var(--t)}
+#hdg{color:var(--a)}#pts{color:#ffe285}#aip{color:var(--mu)}#aip.ok{color:var(--a);border-color:rgba(0,229,160,.45)}#tmb{border-color:rgba(83,184,255,.55);color:#8fd2ff;background:rgba(12,24,36,.75)}
+#tb{position:absolute;top:calc(var(--st) + 36px);left:50%;transform:translateX(-50%);padding:4px 11px;border-radius:8px;background:rgba(10,18,26,.85);border:1px solid var(--b);font-size:11px;font-weight:800;letter-spacing:.08em;opacity:0;transition:opacity .16s;white-space:nowrap}#tb.on{opacity:1}
+#rt{position:absolute;top:50%;left:50%;width:34px;height:34px;transform:translate(-50%,-50%);transition:opacity .14s}#rt.hi{opacity:0}
+#rt s{position:absolute;background:rgba(255,255,255,.88);box-shadow:0 0 4px #000}#rt.lk s{background:#ffcf4d}
+.r1{top:0;left:50%;width:2px;height:9px;transform:translateX(-50%)}.r2{bottom:0;left:50%;width:2px;height:9px;transform:translateX(-50%)}.r3{left:0;top:50%;width:9px;height:2px;transform:translateY(-50%)}.r4{right:0;top:50%;width:9px;height:2px;transform:translateY(-50%)}.r5{top:50%;left:50%;width:3px;height:3px;border-radius:50%;transform:translate(-50%,-50%);background:var(--a)!important}
+#hm{position:absolute;top:50%;left:50%;width:32px;height:32px;transform:translate(-50%,-50%);opacity:0}
+#hm.on{animation:hp .18s ease-out}@keyframes hp{0%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}100%{opacity:0;transform:translate(-50%,-50%) scale(.75)}}
+#hm i{position:absolute;top:50%;left:50%;width:11px;height:2.5px;background:#fff;border-radius:2px;box-shadow:0 0 6px #000}
+#hm.crit i{background:#ff4242}#hm.brk i{background:#ffda4a}
+#hm i:nth-child(1){transform:translate(-120%,-50%) rotate(45deg)}#hm i:nth-child(2){transform:translate(20%,-50%) rotate(-45deg)}#hm i:nth-child(3){transform:translate(-120%,-50%) rotate(-45deg)}#hm i:nth-child(4){transform:translate(20%,-50%) rotate(45deg)}
+.dk{position:absolute;bottom:var(--sb);display:flex;flex-direction:column;gap:7px;pointer-events:auto}
+#hud[data-hand='right'] #ds{left:var(--sl);align-items:flex-start}#hud[data-hand='right'] #dc{right:var(--sr);align-items:flex-end}
+#hud[data-hand='left'] #ds{right:var(--sr);align-items:flex-end}#hud[data-hand='left'] #dc{left:var(--sl);align-items:flex-start}
+#hud[data-hand='left'] .rw{flex-direction:row-reverse}
+.rw,.sp{background:var(--p);border:1px solid var(--b);border-radius:12px;backdrop-filter:blur(6px)}
+.rw{display:flex;align-items:center;gap:8px;padding:6px 9px}
+#rr{position:relative;width:48px;height:48px;border-radius:50%;border:1px solid rgba(0,229,160,.55);background:radial-gradient(circle,rgba(0,229,160,.14),rgba(0,0,0,.45));overflow:hidden;flex-shrink:0}
+.rs{position:absolute;inset:0;background:conic-gradient(from 0deg,rgba(0,229,160,.45),transparent 65deg);animation:spin 3.2s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.rc{position:absolute;top:50%;left:50%;width:5px;height:5px;border-radius:50%;background:#fff;transform:translate(-50%,-50%)}
+.rd{position:absolute;width:6px;height:6px;border-radius:50%;background:#ff5454;transform:translate(-50%,-50%);box-shadow:0 0 6px #ff5454}.rd.o{background:#ffda4a;box-shadow:0 0 6px #ffda4a}
+.rm{display:flex;flex-direction:column;gap:3px}.bg{font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;letter-spacing:.08em}
+.bg.military{background:rgba(59,232,152,.18);color:var(--m);border:1px solid rgba(59,232,152,.4)}.bg.civilian{background:rgba(255,176,56,.18);color:var(--c);border:1px solid rgba(255,176,56,.4)}
+.fp{font-size:9.5px;color:var(--mu);font-weight:600}
+.sp{min-width:144px;padding:7px 11px}.am{display:flex;align-items:baseline;gap:4px;font-variant-numeric:tabular-nums}
+#am{font-size:26px;font-weight:800;line-height:1}#am.lo{color:var(--d)}#ar,.sl{font-size:13px;color:var(--mu);font-weight:600}
+.bw{display:flex;align-items:center;gap:5px;margin-top:4px}.bw span{font-size:8.5px;font-weight:700;color:var(--mu);width:15px}
+.br{flex:1;height:5px;background:rgba(255,255,255,.14);border-radius:4px;overflow:hidden}.br i{display:block;height:100%;background:var(--a)}.br.st i{background:#53b8ff}
+#rh{margin-top:3px;font-size:9.5px;letter-spacing:.12em;color:var(--c);font-weight:800}
+.ur,.ax,.cv{display:flex;gap:6px}
+.ub{border:1px solid var(--b);background:var(--p);color:var(--t);border-radius:8px;padding:7px 9px;font-size:10.5px;font-weight:700;backdrop-filter:blur(6px)}.ub.w{border-color:rgba(255,71,71,.45);color:#ff9c9c}
+.cc{min-width:48px;height:40px;border-radius:10px;border:1px solid var(--b);background:var(--p);color:var(--t);font-size:11px;font-weight:800;backdrop-filter:blur(6px)}
+.cc.cvb{border-color:rgba(255,176,56,.55);color:var(--c);background:rgba(34,24,10,.72)}
+#bfire{width:90px;height:90px;border-radius:50%;border:3px solid rgba(255,92,66,.85);background:radial-gradient(circle,rgba(255,92,66,.45),rgba(140,22,12,.68));color:#fff;font-size:14px;font-weight:900;letter-spacing:.14em;box-shadow:0 6px 24px rgba(0,0,0,.45);backdrop-filter:blur(4px)}
+#bfire.on{transform:scale(.93);background:radial-gradient(circle,rgba(255,130,80,.8),rgba(200,34,18,.88))}
+#bshow{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);pointer-events:auto;border:1px solid var(--a);background:rgba(10,18,24,.86);color:var(--a);border-radius:999px;padding:12px 24px;font-size:13px;font-weight:800;letter-spacing:.1em}
+.mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.mh h3{margin:0;font-size:13.5px;letter-spacing:.14em;color:var(--a)}
+.mg label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--mu);margin:0 0 4px}
+@media(orientation:portrait){
+ .cp{grid-template-columns:1fr}.tp{font-size:9.5px;padding:3px 8px}#tb{top:calc(var(--st) + 58px)}
+ .rw{padding:5px 7px;gap:6px}#rr{width:40px;height:40px}.sp{min-width:124px;padding:6px 9px}#am{font-size:22px}
+ .cc{min-width:44px;height:36px;font-size:10px}#bfire{width:78px;height:78px;font-size:12.5px}
+ .ax,.cv{flex-wrap:wrap;max-width:150px}
+ #hud[data-hand='right'] .ax,#hud[data-hand='right'] .cv{justify-content:flex-end}
+ #hud[data-hand='left'] .ax,#hud[data-hand='left'] .cv{justify-content:flex-start}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="eb"></div>
+<video id="cam" autoplay playsinline muted></video>
+<div id="fbg"></div>
+<canvas id="vc"></canvas>
+<canvas id="gc"></canvas>
+<div id="fx"></div>
+
+<div id="so">
+ <div class="card">
+  <div class="tag">PHASE 2 // LIVE AI TARGETING</div>
+  <h1>5G <span>WAR</span></h1>
+  <p class="sub">Landscape &amp; Portrait supported. AI vision runs on-device—no video leaves your phone.</p>
+  <div class="cp">
+   <button type="button" class="co on" data-c="military"><strong>MILITARY</strong><span>Low recoil · Fast ADS · High damage</span></button>
+   <button type="button" class="co" data-c="civilian"><strong>CIVILIAN</strong><span>Melee STUN &amp; 5G SCAN utility</span></button>
+  </div>
+  <div class="pr"><button type="button" class="po on" data-h="right">Controls Right</button><button type="button" class="po" data-h="left">Controls Left</button></div>
+  <div class="pr"><button type="button" class="po on" data-o="auto">Auto</button><button type="button" class="po" data-o="landscape">Landscape</button><button type="button" class="po" data-o="portrait">Portrait</button></div>
+  <button type="button" id="enter">ENTER AR COMBAT</button>
+  <p class="note">Untagged people stay SAFE in Tagged PvP mode. Stay aware of traffic.</p>
+ </div>
+</div>
+
+<div id="hud" data-hand="right" hidden>
+ <div id="top">
+  <div class="tp" id="hdg">AR AIM</div>
+  <div class="tp" id="pts">PTS 0 · x0</div>
+  <button type="button" class="tp" id="tmb">MODE: OBJ</button>
+  <div class="tp" id="aip">AI: IDLE</div>
+ </div>
+ <div id="tb"></div>
+ <div id="rt"><s class="r1"></s><s class="r2"></s><s class="r3"></s><s class="r4"></s><s class="r5"></s></div>
+ <div id="hm"><i></i><i></i><i></i><i></i></div>
+
+ <aside id="ds" class="dk">
+  <div class="rw">
+   <div id="rr"><div class="rs"></div><div class="rc"></div></div>
+   <div class="rm"><span id="rb" class="bg military">MILITARY</span><span id="fb" class="fp">-- FPS</span><span id="tgb" class="fp">TAG: RED</span></div>
+  </div>
+  <div class="sp">
+   <div class="am"><span id="am">30</span><span class="sl">/</span><span id="ar">150</span></div>
+   <div class="bw"><span>HP</span><div class="br"><i style="width:100%"></i></div></div>
+   <div class="bw"><span>ST</span><div class="br st"><i id="sf" style="width:100%"></i></div></div>
+   <div id="rh" hidden>RELOADING…</div>
+  </div>
+  <div class="ur">
+   <button type="button" id="bmenu" class="ub">MENU</button>
+   <button type="button" id="bhand" class="ub">⇄ HAND</button>
+   <button type="button" id="bhide" class="ub w">HIDE</button>
+  </div>
+ </aside>
+
+ <section id="dc" class="dk">
+  <div class="cv" id="civ" hidden>
+   <button type="button" id="bstun" class="cc cvb">STUN</button>
+   <button type="button" id="bscan" class="cc cvb">5G SCAN</button>
+  </div>
+  <div class="ax">
+   <button type="button" id="bmode" class="cc">AUTO</button>
+   <button type="button" id="brld" class="cc">RLD</button>
+   <button type="button" id="bads" class="cc">ADS</button>
+  </div>
+  <button type="button" id="bfire">FIRE</button>
+ </section>
+
+ <button type="button" id="bshow" hidden>DRAW RIFLE</button>
+
+ <div id="md" hidden>
+  <div class="sheet">
+   <div class="mh"><h3>TACTICAL SETUP</h3><button type="button" id="bclose" class="ub">✕</button></div>
+   <div class="mg"><label>Faction</label><div class="sr"><button type="button" class="sb on" data-sc="military">Military</button><button type="button" class="sb" data-sc="civilian">Civilian</button></div></div>
+   <div class="mg"><label>Orientation</label><div class="sr"><button type="button" class="sb on" data-so="auto">Auto</button><button type="button" class="sb" data-so="landscape">Landscape</button><button type="button" class="sb" data-so="portrait">Portrait</button></div></div>
+   <div class="mg"><label>Controls Side</label><div class="sr"><button type="button" class="sb on" data-sh="right">Right</button><button type="button" class="sb" data-sh="left">Left</button></div></div>
+   <div class="mg"><label>Target Mode</label><div class="sr"><button type="button" class="sb on" data-tm="objects">Objects</button><button type="button" class="sb" data-tm="tagged_pvp">Tagged PvP</button><button type="button" class="sb" data-tm="any_human">Any Human</button></div></div>
+   <div class="mg"><label>Enemy Vest / Armband Tag</label><div class="sr"><button type="button" class="sb on" data-tg="red">Red</button><button type="button" class="sb" data-tg="blue">Blue</button><button type="button" class="sb" data-tg="yellow">Yellow</button></div></div>
+   <div class="mg"><label>Acoustics</label><div class="sr"><button type="button" class="sb on" data-ev="outdoor">Outdoor</button><button type="button" class="sb" data-ev="indoor">Indoor</button></div></div>
+   <div class="mg"><label>Quality</label><div class="sr"><button type="button" class="sb on" data-q="auto">Auto</button><button type="button" class="sb" data-q="high">High</button><button type="button" class="sb" data-q="balanced">Mid</button><button type="button" class="sb" data-q="low">Low</button></div></div>
+   <div class="sr">
+    <button type="button" id="blsr" class="tb on">LASER: ON</button>
+    <button type="button" id="bsnd" class="tb on">AUDIO: ON</button>
+    <button type="button" id="brsf" class="tb">REFILL</button>
+    <button type="button" id="brst" class="tb">RESET PTS</button>
+   </div>
+   <div id="cs" class="st">Camera: Waiting…</div>
+   <div id="as" class="st">Vision AI: Idle</div>
+  </div>
+ </div>
+</div>
+</div>
+
+<script>
+addEventListener('error',e=>{const b=document.getElementById('eb');b.style.display='block';b.textContent='5G War error: '+(e.message||'Check internet for Three.js/MediaPipe')});
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const $=id=>document.getElementById(id);
+const PR={
+ military:{rpm:780,mag:30,res:150,rld:1.65,ads:12.5,rz:.036,rp:.042,ry:.012,rec:13.5,sw:.0028,rc:0xff3b2f,lc:0x22ff66,dh:100,dt:38,dl:22,do:45},
+ civilian:{rpm:680,mag:30,res:120,rld:2.35,ads:8.5,rz:.056,rp:.072,ry:.034,rec:9.2,sw:.0072,rc:0xff5a1f,lc:0xff2233,dh:72,dt:26,dl:16,do:34}
+};
+const TH={red:'#ff4242',blue:'#3ea6ff',yellow:'#ffd845'};
+
+// --- Procedural PBR Texture Helpers ---
+const h2=(x,y,s)=>{const n=Math.sin(x*127.1+y*311.7+s*74.7)*43758.5453;return n-Math.floor(n)};
+const cfg=(t,c,r)=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(r,r);if(c)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t};
+function mkCanvas(sz,fn){const c=document.createElement('canvas');c.width=c.height=sz;fn(c.getContext('2d'),sz);return c}
+function normMap(h,sz,str){
+ const c=mkCanvas(sz,(ctx)=>{
+  const im=ctx.createImageData(sz,sz),s=(x,y)=>h[(((y%sz)+sz)%sz)*sz+(((x%sz)+sz)%sz)];
+  for(let y=0;y<sz;y++)for(let x=0;x<sz;x++){
+   const dx=(s(x+1,y)-s(x-1,y))*str,dy=(s(x,y+1)-s(x,y-1))*str,iv=1/Math.hypot(dx,dy,1),i=(y*sz+x)*4;
+   im.data[i]=((-dx*iv)*.5+.5)*255;im.data[i+1]=((-dy*iv)*.5+.5)*255;im.data[i+2]=(iv*.5+.5)*255;im.data[i+3]=255;
+  }ctx.putImageData(im,0,0);
+ });return new THREE.CanvasTexture(c);
+}
+function pbrMaps(type,base,seed){
+ const sz=128,h=new Float32Array(sz*sz),cc=document.createElement('canvas'),rc=document.createElement('canvas');
+ cc.width=cc.height=rc.width=rc.height=sz;
+ const cx=cc.getContext('2d'),rx=rc.getContext('2d'),ci=cx.createImageData(sz,sz),ri=rx.createImageData(sz,sz);
+ for(let y=0;y<sz;y++){
+  const st=(h2(0,y,seed)-.5)*.16;
+  for(let x=0;x<sz;x++){
+   const f=(h2(x,y,seed+3)-.5)*.2,i=(y*sz+x)*4;
+   let v=.5+f,r=120;
+   if(type==='m'){
+    v=.5+st+f*.6;const w=f>.06?(f-.06)*5:0,tn=.88+v*.24;
+    ci.data[i]=Math.min(255,base[0]*tn+w*36);ci.data[i+1]=Math.min(255,base[1]*tn+w*36);ci.data[i+2]=Math.min(255,base[2]*tn+w*40);
+    r=Math.max(70,Math.min(220,115+(.5-v)*85-w*40));
+   }else{
+    const dm=type==='k'?(Math.abs((x+y)%12-6)<2||Math.abs(((x-y)%12+12)%12-6)<2?-.35:.35):0;
+    v=.5+f+dm*.55;const b=Math.max(12,Math.min(68,(type==='k'?24:30)+f*28+dm*10));
+    ci.data[i]=b;ci.data[i+1]=b+1;ci.data[i+2]=b+2;r=Math.max(165,Math.min(248,208-dm*26+f*28));
+   }
+   h[y*sz+x]=v;ci.data[i+3]=ri.data[i+3]=255;ri.data[i]=ri.data[i+1]=ri.data[i+2]=r;
+  }
+ }
+ cx.putImageData(ci,0,0);rx.putImageData(ri,0,0);
+ return{map:cfg(new THREE.CanvasTexture(cc),1,2),roughnessMap:cfg(new THREE.CanvasTexture(rc),0,2),normalMap:cfg(normMap(h,sz,type==='k'?3.6:1.9),0,2)};
+}
+const reticleTex=()=>new THREE.CanvasTexture(mkCanvas(256,(x,s)=>{
+ const m=s/2;x.strokeStyle=x.fillStyle='#fff';x.shadowColor='#fff';x.shadowBlur=10;x.lineWidth=5;
+ x.beginPath();x.arc(m,m,68,0,6.283);x.stroke();x.lineWidth=6;
+ [[m,m-86,m,m-58],[m,m+58,m,m+86],[m-86,m,m-58,m],[m+58,m,m+86,m]].forEach(l=>{x.beginPath();x.moveTo(l[0],l[1]);x.lineTo(l[2],l[3]);x.stroke()});
+ x.shadowBlur=14;x.beginPath();x.arc(m,m,4.5,0,6.283);x.fill();
+}));
+const flashTex=()=>new THREE.CanvasTexture(mkCanvas(256,(x,s)=>{
+ const m=s/2,g=x.createRadialGradient(m,m,4,m,m,m*.92);
+ g.addColorStop(0,'#fffff0');g.addColorStop(.22,'rgba(255,214,110,.95)');g.addColorStop(.55,'rgba(255,110,20,.45)');g.addColorStop(1,'rgba(255,60,0,0)');
+ x.fillStyle=g;x.fillRect(0,0,s,s);x.translate(m,m);
+ for(let i=0;i<6;i++){x.save();x.rotate(i*1.047+.15);const sg=x.createLinearGradient(0,0,m,0);sg.addColorStop(0,'rgba(255,250,210,.9)');sg.addColorStop(.5,'rgba(255,155,40,.55)');sg.addColorStop(1,'rgba(255,70,0,0)');x.fillStyle=sg;x.beginPath();x.moveTo(0,-10);x.lineTo(m,0);x.lineTo(0,10);x.fill();x.restore()}
+}));
+const smokeTex=()=>new THREE.CanvasTexture(mkCanvas(128,(x,s)=>{
+ const m=s/2,g=x.createRadialGradient(m,m,4,m,m,m*.95);
+ g.addColorStop(0,'rgba(215,220,226,.46)');g.addColorStop(.5,'rgba(180,186,194,.18)');g.addColorStop(1,'rgba(150,156,164,0)');x.fillStyle=g;x.fillRect(0,0,s,s);
+}));
+
+// --- Procedural Web Audio Engine ---
+class AudioFX{
+ constructor(){this.ctx=null;this.en=1;this.ac='outdoor'}
+ unlock(){
+  if(!this.ctx){
+   this.ctx=new(window.AudioContext||window.webkitAudioContext)();
+   this.mg=this.ctx.createGain();this.mg.gain.value=.85;this.mg.connect(this.ctx.destination);
+   const n=this.ctx.sampleRate*1.5;this.nb=this.ctx.createBuffer(1,n,this.ctx.sampleRate);
+   const d=this.nb.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+   this.cv=this.ctx.createConvolver();this.rg=this.ctx.createGain();this.cv.connect(this.rg).connect(this.mg);
+   this.setAc(this.ac);
+  }
+  if(this.ctx.state==='suspended')this.ctx.resume();
+ }
+ setEn(v){this.en=v;if(this.mg)this.mg.gain.setTargetAtTime(v?.85:0,this.ctx.currentTime,.015)}
+ setAc(m){
+  this.ac=m;if(!this.cv)return;const r=this.ctx.sampleRate,dur=m==='outdoor'?1.1:.4,dec=m==='outdoor'?3.8:2.3,l=r*dur|0,b=this.ctx.createBuffer(2,l,r);
+  for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<l;i++){const t=i/l;d[i]=(Math.random()*2-1)*(Math.pow(1-t,dec)+(m==='outdoor'&&i>r*.14&&i<r*.22?.45*(1-t):0))}}
+  this.cv.buffer=b;this.rg.gain.value=m==='outdoor'?.34:.55;
+ }
+ clk(t,fr,v,d){if(!this.nb)return;const s=this.ctx.createBufferSource();s.buffer=this.nb;const f=this.ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=fr;f.Q.value=3.2;const g=this.ctx.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(f).connect(g).connect(this.mg);s.start(t);s.stop(t+d+.01)}
+ ping(t,fr,v,d=.1){const o=this.ctx.createOscillator();o.frequency.value=fr;const g=this.ctx.createGain();g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(g).connect(this.mg);o.start(t);o.stop(t+d+.02)}
+ shot(){
+  if(!this.en||!this.ctx)return;const t=this.ctx.currentTime,j=.96+Math.random()*.08;
+  const cr=this.ctx.createBufferSource();cr.buffer=this.nb;const hp=this.ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=1450*j;
+  const cg=this.ctx.createGain();cg.gain.setValueAtTime(.95,t);cg.gain.exponentialRampToValueAtTime(.001,t+.042);cr.connect(hp).connect(cg).connect(this.mg);cr.start(t);cr.stop(t+.05);
+  const bm=this.ctx.createBufferSource();bm.buffer=this.nb;const bp=this.ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.setValueAtTime(580*j,t);bp.frequency.exponentialRampToValueAtTime(175,t+.14);bp.Q.value=.85;
+  const bg=this.ctx.createGain();bg.gain.setValueAtTime(1.1,t);bg.gain.exponentialRampToValueAtTime(.001,t+.16);bm.connect(bp).connect(bg);bg.connect(this.mg);bg.connect(this.cv);bm.start(t);bm.stop(t+.18);
+  const o=this.ctx.createOscillator();o.type='triangle';o.frequency.setValueAtTime(165*j,t);o.frequency.exponentialRampToValueAtTime(42,t+.095);
+  const sg=this.ctx.createGain();sg.gain.setValueAtTime(.82,t);sg.gain.exponentialRampToValueAtTime(.001,t+.11);o.connect(sg).connect(this.mg);o.start(t);o.stop(t+.12);
+  this.clk(t+.022,2600*j,.14,.028);
+  if(Math.random()>.25){const dl=.42+Math.random()*.18;this.ping(t+dl,5200+Math.random()*900,.04);this.ping(t+dl+.075,4900,.025)}
+  if(navigator.vibrate)navigator.vibrate(20);
+ }
+ hit(k){
+  if(!this.en||!this.ctx)return;const t=this.ctx.currentTime;
+  if(k==='crit'){this.ping(t,1950,.24);this.ping(t+.04,2750,.18);this.clk(t,3800,.22,.03);navigator.vibrate?.([18,22,28])}
+  else if(k==='brk'){this.ping(t,1180,.2);this.ping(t+.05,1760,.22);this.ping(t+.1,2400,.18);navigator.vibrate?.([25,25,40])}
+  else if(k==='blk'){this.ping(t,280,.14)}
+  else{this.clk(t,3400,.16,.02);this.ping(t,1320,.11)}
+ }
+ sw(){if(!this.en||!this.ctx)return;const t=this.ctx.currentTime;this.clk(t,2100,.18,.018);this.clk(t+.03,3200,.12,.014)}
+ dry(){if(!this.en||!this.ctx)return;this.clk(this.ctx.currentTime,3100,.22,.022);navigator.vibrate?.(8)}
+ rld(d){if(!this.en||!this.ctx)return;const t=this.ctx.currentTime;this.clk(t+d*.12,1600,.2,.035);this.clk(t+d*.56,720,.34,.055);this.clk(t+d*.6,2400,.24,.028);this.clk(t+d*.87,1950,.32,.04);navigator.vibrate?.([12,40,22])}
+ stun(){if(!this.en||!this.ctx)return;const t=this.ctx.currentTime,o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(190,t);o.frequency.exponentialRampToValueAtTime(48,t+.18);g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g).connect(this.mg);o.start(t);o.stop(t+.24);navigator.vibrate?.(45)}
+ scan(){if(!this.en||!this.ctx)return;const t=this.ctx.currentTime,o=this.ctx.createOscillator(),g=this.ctx.createGain();o.frequency.setValueAtTime(520,t);o.frequency.exponentialRampToValueAtTime(1680,t+.34);g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.38);o.connect(g).connect(this.mg);o.start(t);o.stop(t+.4);navigator.vibrate?.([15,30,15])}
+}
+
+// --- Procedural M4A1 Carbine + EOTech Holo Sight ---
+const box=(w,h,d,m,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);return o};
+const cyl=(rt,rb,h,sg,m,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,sg),m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);return o};
+function ext(sh,w,bv,m){const g=new THREE.ExtrudeGeometry(sh,{depth:w,bevelEnabled:1,bevelThickness:bv,bevelSize:bv,bevelSegments:2,curveSegments:8});g.translate(0,0,-w/2);g.rotateY(Math.PI/2);g.computeVertexNormals();return new THREE.Mesh(g,m)}
+const polyShape=pts=>{const s=new THREE.Shape();s.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)s.lineTo(pts[i][0],pts[i][1]);s.closePath();return s};
+
+function buildM4(){
+ const root=new THREE.Group(),md=new THREE.Group();root.add(md);
+ const m1=pbrMaps('m',[36,40,46],1),m2=pbrMaps('m',[28,31,36],5),m3=pbrMaps('m',[64,68,74],11),pm=pbrMaps('p'),gm=pbrMaps('k');
+ const rcv=new THREE.MeshStandardMaterial({...m1,metalness:.78,roughness:.42});
+ const rl=new THREE.MeshStandardMaterial({...m2,metalness:.82,roughness:.36});
+ const st=new THREE.MeshStandardMaterial({...m3,metalness:.92,roughness:.28});
+ const pl=new THREE.MeshStandardMaterial({...pm,metalness:.1,roughness:.82});
+ const gp=new THREE.MeshStandardMaterial({...gm,metalness:.08,roughness:.9});
+ const tan=new THREE.MeshStandardMaterial({color:0x5c5344,roughnessMap:pm.roughnessMap,normalMap:pm.normalMap,metalness:.06,roughness:.78});
+ const brs=new THREE.MeshStandardMaterial({color:0xc9a14a,metalness:.95,roughness:.22});
+ const lns=new THREE.MeshPhysicalMaterial({color:0x88b4cc,transparent:1,opacity:.18,roughness:.05,clearcoat:1,depthWrite:0});
+ const blk=new THREE.MeshBasicMaterial({color:0x050607});
+
+ md.add(ext(polyShape([[-.105,-.025],[.015,-.025],[.032,-.052],[.118,-.052],[.125,-.002],[-.105,-.002]]),.032,.0022,rcv));
+ md.add(box(.012,.004,.058,pl,0,-.048,.01,.06),box(.005,.022,.007,st,0,-.032,.026,-.25));
+ md.add(ext(polyShape([[-.088,-.022],[-.044,-.022],[-.068,-.128],[-.116,-.122]]),.028,.003,gp));
+ md.add(cyl(.006,.006,.042,10,st,0,-.01,.06,0,0,Math.PI/2));
+ md.add(ext(polyShape([[-.105,-.002],[.125,-.002],[.125,.042],[-.095,.042],[-.105,.034]]),.034,.0025,rcv));
+ md.add(cyl(.0085,.01,.028,12,rcv,.022,.022,.044,Math.PI/2,0,-.35),box(.013,.018,.018,rcv,.021,.02,.015,0,.35));
+ md.add(box(.004,.018,.072,blk,.0182,.022,-.038));
+ const bolt=box(.008,.014,.068,st,.016,.022,-.038);md.add(bolt);
+ md.add(cyl(.004,.004,.018,8,brs,.015,.019,-.056,Math.PI/2));
+ const ch=box(.048,.008,.018,st,0,.038,.105);md.add(ch);
+
+ const mag=new THREE.Group(),ms=new THREE.Shape();
+ ms.moveTo(.042,-.045);ms.lineTo(.108,-.045);ms.quadraticCurveTo(.12,-.11,.132,-.176);ms.lineTo(.066,-.186);ms.quadraticCurveTo(.054,-.115,.042,-.045);
+ mag.add(ext(ms,.024,.002,tan));
+ for(let i=0;i<4;i++)mag.add(box(.0285,.005,.058,pl,0,-.085-i*.022,-.082-i*.004,.16));
+ md.add(mag);
+
+ md.add(cyl(.019,.019,.014,12,st,0,.018,.112,Math.PI/2),cyl(.0145,.0145,.19,14,rl,0,.018,.2,Math.PI/2));
+ md.add(ext(polyShape([[-.16,.036],[-.305,.034],[-.312,-.085],[-.278,-.085],[-.195,-.016],[-.16,-.005]]),.034,.004,pl));
+ md.add(box(.04,.122,.016,gp,0,-.026,.314));
+ md.add(cyl(.026,.026,.285,8,rl,0,.022,-.268,Math.PI/2,Math.PI/8));
+ for(let i=0;i<4;i++){const z=-.175-i*.06;md.add(box(.004,.011,.04,blk,.0245,.022,z),box(.004,.011,.04,blk,-.0245,.022,z))}
+ md.add(ext(polyShape([[.22,-.002],[.35,-.002],[.33,-.024],[.235,-.048],[.205,-.04]]),.026,.003,tan));
+
+ md.add(box(.022,.008,.505,rl,0,.046,-.156));
+ const lugs=new THREE.InstancedMesh(new THREE.BoxGeometry(.0235,.0045,.0075),rl,30),dm=new THREE.Object3D();
+ for(let i=0;i<30;i++){dm.position.set(0,.0505,.088-i*.0165);dm.updateMatrix();lugs.setMatrixAt(i,dm.matrix)}
+ md.add(lugs,box(.024,.011,.032,pl,0,.056,-.39));
+ md.add(cyl(.009,.011,.24,14,st,0,.022,-.45,Math.PI/2),cyl(.0118,.0108,.058,12,st,0,.022,-.585,Math.PI/2));
+ const br=new THREE.Mesh(new THREE.CircleGeometry(.0068,12),blk);br.position.set(0,.022,-.6145);br.rotation.y=Math.PI;md.add(br);
+ for(let i=0;i<4;i++){const a=i*1.5708+.7854;md.add(box(.004,.004,.026,blk,Math.cos(a)*.0105,.022+Math.sin(a)*.0105,-.588,0,0,a))}
+
+ md.add(box(.028,.024,.072,tan,.036,.026,-.34));
+ const lem=new THREE.MeshBasicMaterial({color:0x22ff66}),le=new THREE.Mesh(new THREE.CircleGeometry(.0035,10),lem);le.position.set(.036,.026,-.3765);le.rotation.y=Math.PI;md.add(le);
+ const lbg=new THREE.CylinderGeometry(.0007,.0014,14,6);lbg.rotateX(Math.PI/2);lbg.translate(0,0,-7);
+ const lbm=new THREE.MeshBasicMaterial({color:0x22ff66,transparent:1,opacity:.24,blending:THREE.AdditiveBlending,depthWrite:0});
+ const lb=new THREE.Mesh(lbg,lbm);lb.position.set(.036,.026,-.377);md.add(lb);
+ const ldm=new THREE.MeshBasicMaterial({color:0x22ff66,transparent:1,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:0});
+ const ld=new THREE.Mesh(new THREE.CircleGeometry(.028,12),ldm);ld.position.set(.012,.008,-7.5);md.add(ld);
+
+ const hg=new THREE.Group();hg.position.set(0,.052,-.025);md.add(hg);
+ hg.add(box(.044,.016,.088,rl,0,.008,0),box(.048,.02,.042,pl,0,.024,-.038),box(.0048,.046,.044,rl,-.0224,.037,.014),box(.0048,.046,.044,rl,.0224,.037,.014),box(.0496,.0048,.044,rl,0,.0604,.014),cyl(.0055,.0055,.01,10,st,.028,.036,.014,0,0,Math.PI/2));
+ const ln=new THREE.Mesh(new THREE.PlaneGeometry(.039,.041),lns);ln.position.set(0,.037,.016);hg.add(ln);
+ const rm=new THREE.MeshBasicMaterial({map:reticleTex(),color:0xff3b2f,transparent:1,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:0,toneMapped:0});
+ const rt=new THREE.Mesh(new THREE.PlaneGeometry(.027,.027),rm);rt.position.set(0,.037,.012);hg.add(rt);
+
+ const mz=new THREE.Object3D();mz.position.set(0,.022,-.625);md.add(mz);
+ const ej=new THREE.Object3D();ej.position.set(.025,.024,-.038);md.add(ej);
+ return{root,bolt,mag,ch,mz,ej,adsY:.089,
+  col(r,l){rm.color.setHex(r);lbm.color.setHex(l);ldm.color.setHex(l);lem.color.setHex(l)},
+  las(v){lb.visible=ld.visible=v},
+  ri(b){rm.opacity=.22+.78*Math.pow(b,1.8)}};
+}
+
+// --- Pooled VFX ---
+class VFX{
+ constructor(sc,mz){
+  this.fl=new THREE.Sprite(new THREE.SpriteMaterial({map:flashTex(),transparent:1,opacity:0,blending:THREE.AdditiveBlending,depthWrite:0,toneMapped:0}));
+  this.fl.scale.set(.18,.18,1);mz.add(this.fl);
+  this.lt=new THREE.PointLight(0xffaa44,0,1.4,2);this.lt.position.set(0,.02,-.02);mz.add(this.lt);this.ft=0;
+  const sg=new THREE.CylinderGeometry(.0042,.0048,.024,8);sg.rotateZ(Math.PI/2);const sm=new THREE.MeshStandardMaterial({color:0xd9b252,metalness:.94,roughness:.24});
+  this.sh=Array.from({length:14},()=>{const m=new THREE.Mesh(sg,sm);m.visible=0;sc.add(m);return{m,v:new THREE.Vector3(),w:new THREE.Vector3(),l:0}});
+  const tg=new THREE.CylinderGeometry(.0028,.0028,.48,6);tg.rotateX(Math.PI/2);const tm=new THREE.MeshBasicMaterial({color:0xffdf99,transparent:1,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:0,toneMapped:0});
+  this.tr=Array.from({length:8},()=>{const m=new THREE.Mesh(tg,tm);m.visible=0;sc.add(m);return{m,v:new THREE.Vector3(),l:0}});
+  const stx=smokeTex();this.sm=Array.from({length:12},()=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:stx,transparent:1,opacity:0,depthWrite:0}));s.visible=0;sc.add(s);return{s,v:new THREE.Vector3(),l:0}});
+  this.i=this.j=this.k=0;this.p=new THREE.Vector3();this.d=new THREE.Vector3();this.q=new THREE.Quaternion();
+ }
+ fire(mz,ej){
+  this.ft=.045;const s=.16+Math.random()*.09;this.fl.scale.set(s,s,1);this.fl.material.rotation=Math.random()*6.28;this.fl.material.opacity=1;this.lt.intensity=6.5;
+  ej.getWorldPosition(this.p);ej.getWorldQuaternion(this.q);const a=this.sh[this.i++%this.sh.length];
+  a.m.visible=1;a.m.position.copy(this.p);a.m.quaternion.copy(this.q);a.v.set(1.2+Math.random()*.4,.7+Math.random()*.35,.2+Math.random()*.2).applyQuaternion(this.q);a.w.set(16,24,10);a.l=.8;
+  mz.getWorldPosition(this.p);mz.getWorldQuaternion(this.q);this.d.set(0,0,-1).applyQuaternion(this.q).normalize();
+  const b=this.tr[this.j++%this.tr.length];b.m.visible=1;b.m.position.copy(this.p).addScaledVector(this.d,.35);b.m.quaternion.copy(this.q);b.v.copy(this.d).multiplyScalar(58);b.l=.25;
+  const c=this.sm[this.k++%this.sm.length];c.s.visible=1;c.s.position.copy(this.p);c.s.scale.set(.06,.06,1);c.v.set((Math.random()-.5)*.14,.28+Math.random()*.15,-.45).applyQuaternion(this.q);c.l=.5;
+ }
+ upd(dt){
+  if(this.ft>0){this.ft=Math.max(0,this.ft-dt);const r=this.ft/.045;this.fl.material.opacity=r;this.lt.intensity=r*6.5}
+  for(const a of this.sh)if(a.l>0){a.l-=dt;if(a.l<=0)a.m.visible=0;else{a.v.y-=9.8*dt;a.m.position.addScaledVector(a.v,dt);a.m.rotation.x+=a.w.x*dt;a.m.rotation.y+=a.w.y*dt}}
+  for(const b of this.tr)if(b.l>0){b.l-=dt;if(b.l<=0)b.m.visible=0;else b.m.position.addScaledVector(b.v,dt)}
+  for(const c of this.sm)if(c.l>0){c.l-=dt;if(c.l<=0)c.s.visible=0;else{const p=1-c.l/.5,z=.06+p*.25;c.s.position.addScaledVector(c.v,dt);c.s.scale.set(z,z,1);c.s.material.opacity=(1-p)*.42}}
+ }
+}
+
+// --- Live Camera + 1Hz PMREM Reflections ---
+class Cam{
+ constructor(v,r){
+  this.v=v;this.ok=0;this.c=mkCanvas(128,(x)=>{const g=x.createLinearGradient(0,0,0,64);g.addColorStop(0,'#6a7f96');g.addColorStop(.5,'#3b434d');g.addColorStop(1,'#14171a');x.fillStyle=g;x.fillRect(0,0,128,64)});
+  this.c.height=64;this.x=this.c.getContext('2d',{willReadFrequently:1});
+  this.tx=new THREE.CanvasTexture(this.c);this.tx.colorSpace=THREE.SRGBColorSpace;this.tx.mapping=THREE.EquirectangularReflectionMapping;
+  this.pm=new THREE.PMREMGenerator(r);this.rt=null;this.lt=0;
+ }
+ async start(){
+  if(!navigator.mediaDevices?.getUserMedia)return 'No Camera API (use HTTPS)';
+  try{
+   const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:0});
+   this.v.srcObject=s;await this.v.play();this.ok=1;$('fbg').hidden=1;const st=s.getVideoTracks()[0].getSettings();
+   return`Live AR (${st.width||'?'}×${st.height||'?'})`;
+  }catch(e){return`Camera off (${e.message||'denied'})`}
+ }
+ env(now,sc){
+  if(this.rt&&now-this.lt<1000)return null;this.lt=now;let l=.5;
+  if(this.ok&&this.v.readyState>=2){
+   this.x.drawImage(this.v,0,10,128,44);this.x.fillStyle='rgba(220,232,245,.22)';this.x.fillRect(0,0,128,12);this.x.fillStyle='rgba(28,24,20,.45)';this.x.fillRect(0,52,128,12);
+   const p=this.x.getImageData(0,16,128,32).data;let s=0,n=0;for(let i=0;i<p.length;i+=64){s+=(.3*p[i]+.59*p[i+1]+.11*p[i+2])/255;n++}l=s/n;this.tx.needsUpdate=1;
+  }
+  const nx=this.pm.fromEquirectangular(this.tx);sc.environment=nx.texture;this.rt?.dispose();this.rt=nx;return l;
+ }
+}
+
+// --- Exact object-fit: cover Projection + HSV Tag Check ---
+function toScr(nx,ny,vw,vh,sw,sh){
+ const va=vw/vh,sa=sw/sh;let rw,rh,ox,oy;
+ if(sa>va){rw=sw;rh=sw/va;ox=0;oy=(sh-rh)/2}else{rh=sh;rw=sh*va;ox=(sw-rw)/2;oy=0}
+ return{x:ox+nx*rw,y:oy+ny*rh};
+}
+function matchTag(r,g,b,tg){
+ r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+ if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}
+ const s=mx?d/mx:0;
+ return tg==='red'?(h<=14||h>=346)&&s>=.48&&mx>=.24:tg==='blue'?h>=195&&h<=252&&s>=.38&&mx>=.22:h>=36&&h<=70&&s>=.42&&mx>=.38;
+}
+
+// --- Phase 2 On-Device MediaPipe Vision Engine ---
+class Vision{
+ constructor(v,cv){
+  this.v=v;this.cv=cv;this.x=cv.getContext('2d');this.od=null;this.pl=null;this.ok=0;this.ss='AI: IDLE';this.sd='Waiting…';
+  this.sc=document.createElement('canvas');this.sc.width=160;this.sc.height=120;this.sx=this.sc.getContext('2d',{willReadFrequently:1});
+  this.ot=this.pt=this.lr=this.sw=0;this.busy=0;this.tg=[];this.hp=new Map();this.pp=[];
+ }
+ async init(cb){
+  this.ss='AI: LOAD…';this.sd='Loading MediaPipe (~10 MB, cached after 1st load)…';cb();
+  try{
+   const mp=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/vision_bundle.mjs');
+   const vs=await mp.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/wasm');
+   let o=0,p=0;
+   try{this.od=await mp.ObjectDetector.createFromOptions(vs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/latest/efficientdet_lite0.tflite',delegate:'CPU'},scoreThreshold:.42,maxResults:6,runningMode:'VIDEO'});o=1}catch{}
+   try{this.pl=await mp.PoseLandmarker.createFromOptions(vs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task',delegate:'CPU'},runningMode:'VIDEO',numPoses:2,minPoseDetectionConfidence:.45,minTrackingConfidence:.45});p=1}catch{}
+   this.ok=o||p;this.ss=o&&p?'AI: READY':o?'AI: OBJ':p?'AI: POSE':'AI: OFF';
+   this.sd=o&&p?'Objects + Human Pose + Armband ready':this.ss;
+  }catch(e){this.ss='AI: OFF';this.sd='CDN error: '+(e.message||'offline')}
+  cb();
+ }
+ resize(){
+  const d=Math.min(devicePixelRatio||1,1.5);this.cv.width=innerWidth*d;this.cv.height=innerHeight*d;
+  this.cv.style.width=innerWidth+'px';this.cv.style.height=innerHeight+'px';this.x.setTransform(d,0,0,d,0,0);
+ }
+ sample(rc,col){
+  const W=160,H=120,x0=Math.max(0,rc.x*W|0),y0=Math.max(0,rc.y*H|0),x1=Math.min(W-1,Math.ceil((rc.x+rc.w)*W)),y1=Math.min(H-1,Math.ceil((rc.y+rc.h)*H));
+  const d=this.sx.getImageData(x0,y0,Math.max(1,x1-x0),Math.max(1,y1-y0)).data;let h=0,n=0;
+  for(let i=0;i<d.length;i+=8){if(matchTag(d[i],d[i+1],d[i+2],col))h++;n++}return n?h/n:0;
+ }
+ hst(k,mx,now){let s=this.hp.get(k);if(!s){s={hp:mx,mx,dn:0};this.hp.set(k,s)}else if(s.dn&&now>=s.dn){s.hp=mx;s.dn=0}return s}
+ step(now,mode,col){
+  if(!this.ok||this.busy||this.v.readyState<2||now-this.lr<100)return;this.lr=now;this.busy=1;
+  const vw=this.v.videoWidth||1280,vh=this.v.videoHeight||720,sw=innerWidth,sh=innerHeight,nx=[];
+  try{
+   if(mode==='objects'&&this.od){
+    this.ot=Math.max(this.ot+1,now|0);
+    for(const d of(this.od.detectForVideo(this.v,this.ot).detections||[])){
+     const c=d.categories?.[0];if(!c||c.categoryName==='person')continue;const b=d.boundingBox;
+     const tl=toScr(b.originX/vw,b.originY/vh,vw,vh,sw,sh),br=toScr((b.originX+b.width)/vw,(b.originY+b.height)/vh,vw,vh,sw,sh);
+     const k=`${c.categoryName}_${((tl.x+br.x)/140)|0}_${((tl.y+br.y)/140)|0}`,st=this.hst(k,90,now);
+     nx.push({k,kd:'o',lb:c.categoryName.toUpperCase(),x:tl.x,y:tl.y,w:Math.max(24,br.x-tl.x),h:Math.max(24,br.y-tl.y),tg:1,mp:100,hp:st.hp,mx:st.mx,dn:now<st.dn});
+    }
+   }else if(this.pl&&mode!=='objects'){
+    this.sx.drawImage(this.v,0,0,160,120);this.pt=Math.max(this.pt+1,now|0);
+    (this.pl.detectForVideo(this.v,this.pt).landmarks||[]).forEach((lm,i)=>{
+     const ls=lm[11],rs=lm[12],le=lm[13],re=lm[14],lh=lm[23],rh=lm[24],ns=lm[0];if(!ls||!rs||!ns)return;
+     let x0=1,x1=0,y0=1,y1=0;for(const p of lm){if((p.visibility??1)<.25)continue;if(p.x<x0)x0=p.x;if(p.x>x1)x1=p.x;if(p.y<y0)y0=p.y;if(p.y>y1)y1=p.y}
+     const px=(x1-x0)*.1,py=(y1-y0)*.06,tl=toScr(Math.max(0,x0-px),Math.max(0,y0-py),vw,vh,sw,sh),br=toScr(Math.min(1,x1+px),Math.min(1,y1+py),vw,vh,sw,sh);
+     const sp=Math.max(.06,Math.abs(ls.x-rs.x)),ct=Math.min(ls.y,rs.y),cb=lh&&rh?Math.max(lh.y,rh.y):ct+sp*1.4,ar=Math.max(.045,sp*.34);
+     const bm=Math.max(this.sample({x:Math.min(ls.x,rs.x),y:ct,w:sp,h:Math.max(.06,cb-ct)},col),le?this.sample({x:(ls.x+le.x)/2-ar/2,y:(ls.y+le.y)/2-ar/2,w:ar,h:ar},col):0,re?this.sample({x:(rs.x+re.x)/2-ar/2,y:(rs.y+re.y)/2-ar/2,w:ar,h:ar},col):0);
+     const ok=mode==='any_human'||bm>=.11,hs=toScr(ns.x,ns.y,vw,vh,sw,sh),tm=toScr((ls.x+rs.x)/2,(ct+cb)/2,vw,vh,sw,sh);
+     const k=`h_${i}_${(hs.x/180)|0}`,st=this.hst(k,100,now);
+     nx.push({k,kd:'h',lb:ok?mode==='any_human'?'HUMAN TARGET':`HOSTILE [${col.toUpperCase()}]`:'UNTAGGED · SAFE',x:tl.x,y:tl.y,w:Math.max(36,br.x-tl.x),h:Math.max(60,br.y-tl.y),tg:ok,mp:Math.round(bm*100),hp:st.hp,mx:st.mx,dn:now<st.dn,hd:{x:hs.x,y:hs.y,r:Math.max(18,(br.x-tl.x)*.18)},tr:{x:tm.x,y:tm.y,r:Math.max(26,(br.x-tl.x)*.28)}});
+    });
+   }
+  }catch{}finally{this.tg=nx;this.busy=0}
+ }
+ lock(){
+  const cx=innerWidth/2,cy=innerHeight/2;
+  for(const t of this.tg){
+   if(t.dn)continue;
+   if(cx>=t.x-10&&cx<=t.x+t.w+10&&cy>=t.y-10&&cy<=t.y+t.h+10){
+    let z=t.kd==='o'?'o':'l';
+    if(t.hd&&Math.hypot(cx-t.hd.x,cy-t.hd.y)<=t.hd.r*1.15)z='h';
+    else if(t.tr&&Math.hypot(cx-t.tr.x,cy-t.tr.y)<=t.tr.r*1.15)z='t';
+    return{t,z};
+   }
+  }return null;
+ }
+ pop(x,y,txt,col){this.pp.push({x,y,txt,col,l:.72});if(this.pp.length>10)this.pp.shift()}
+ dmg(hit,pf,now){
+  const t=hit.t;if(!t.tg){this.pop(innerWidth/2,innerHeight*.44,'BLOCKED · NO TAG','#b0bcc8');return{r:'blk',p:0,m:'SAFE TARGET (NO ARMBAND)'}}
+  const dm=t.kd==='o'?pf.do:hit.z==='h'?pf.dh:hit.z==='t'?pf.dt:pf.dl,kd=t.kd==='h'&&hit.z==='h'?'crit':'body';
+  const s=this.hst(t.k,t.mx,now);s.hp=Math.max(0,s.hp-dm);t.hp=s.hp;
+  this.pop(innerWidth/2+(Math.random()-.5)*26,innerHeight*.46+(Math.random()-.5)*16,kd==='crit'?`CRIT -${dm}`:`-${dm}`,kd==='crit'?'#ff4747':'#fff');
+  if(s.hp<=0){s.dn=now+2800;t.dn=1;const b=t.kd==='h'?(kd==='crit'?150:100):50;this.pop(innerWidth/2,innerHeight*.39,`${t.lb} DOWN +${b}`,'#ffda4a');return{r:'brk',p:b,m:`${t.lb} DOWN (+${b})`}}
+  return{r:kd,p:kd==='crit'?25:10,m:''};
+ }
+ draw(dt,col){
+  const w=innerWidth,h=innerHeight,c=this.x;c.clearRect(0,0,w,h);
+  if(this.sw>0){this.sw=Math.max(0,this.sw-dt*1.45);c.save();c.strokeStyle=`rgba(0,229,160,${this.sw*.85})`;c.lineWidth=4;c.beginPath();c.arc(w/2,h/2,(1-this.sw)*Math.max(w,h)*.72,0,6.283);c.stroke();c.restore()}
+  const lk=this.lock();
+  for(const t of this.tg){
+   const il=lk&&lk.t.k===t.k,cl=!t.tg?'rgba(165,180,195,.72)':t.dn?'rgba(255,218,74,.45)':il?'#ffcf4d':t.kd==='h'?TH[col]:'#00e5a0';
+   c.save();c.strokeStyle=c.fillStyle=cl;c.lineWidth=il?2.6:1.8;if(!t.tg||t.dn)c.setLineDash([6,5]);
+   const b=Math.min(20,t.w*.28,t.h*.28),{x,y,w:rw,h:rh}=t;
+   c.beginPath();c.moveTo(x,y+b);c.lineTo(x,y);c.lineTo(x+b,y);c.moveTo(x+rw-b,y);c.lineTo(x+rw,y);c.lineTo(x+rw,y+b);c.moveTo(x,y+rh-b);c.lineTo(x,y+rh);c.lineTo(x+b,y+rh);c.moveTo(x+rw-b,y+rh);c.lineTo(x+rw,y+rh);c.lineTo(x+rw,y+rh-b);c.stroke();c.setLineDash([]);
+   const tx=t.dn?`${t.lb} [DOWN]`:t.kd==='h'&&t.tg?`${t.lb} ${t.mp?t.mp+'%':''}`:t.lb;
+   c.font='700 11px system-ui,sans-serif';const tw=c.measureText(tx).width;c.fillStyle='rgba(8,12,16,.78)';c.fillRect(x,Math.max(2,y-20),tw+10,16);c.fillStyle=cl;c.fillText(tx,x+5,Math.max(14,y-8));
+   if(t.tg&&!t.dn){const bw=Math.min(84,rw),pc=t.hp/t.mx;c.fillStyle='rgba(0,0,0,.65)';c.fillRect(x,y+rh+4,bw,5);c.fillStyle=pc>.4?cl:'#ff4747';c.fillRect(x,y+rh+4,bw*pc,5)}
+   if(t.hd&&t.tg&&!t.dn){c.strokeStyle=il&&lk.z==='h'?'#ff3838':'rgba(255,80,80,.55)';c.lineWidth=il&&lk.z==='h'?2.4:1.2;c.beginPath();c.arc(t.hd.x,t.hd.y,t.hd.r,0,6.283);c.stroke()}
+   c.restore();
+  }
+  for(let i=this.pp.length-1;i>=0;i--){
+   const p=this.pp[i];p.l-=dt;p.y-=36*dt;if(p.l<=0){this.pp.splice(i,1);continue}
+   c.save();c.globalAlpha=Math.min(1,p.l/.42);c.font='800 15px system-ui,sans-serif';c.textAlign='center';c.fillStyle='#000';c.fillText(p.txt,p.x+1,p.y+1);c.fillStyle=p.col;c.fillText(p.txt,p.x,p.y);c.restore();
+  }
+  if(lk&&lk.t.tg){c.save();c.strokeStyle=lk.z==='h'?'#ff3b3b':'#ffcf4d';c.lineWidth=1.5;c.translate(w/2,h/2);c.rotate(.785);c.strokeRect(-14,-14,28,28);c.restore()}
+  return lk;
+ }
+}
+
+// --- App State & Init ---
+let role='military',hand='right',ori='auto',tmode='objects',fmode='auto',ac='outdoor',qual='auto',tcol='red',las=1,snd=1,ads=0,hide=0,go=0;
+let mag=30,res=150,stam=100,pts=0,strk=0,rld=0,rt=0,held=0,sf=0,cd=0,rz=0,rp=0,ry=0,bk=0,ab=0,ck=0;
+let hdg=null,lb=null,lg=null,gx=0,gy=0,camSt='Waiting…',ff=0,ft=performance.now(),fps=60,ls=0,prc=1.5,tt=null;
+
+const ren=new THREE.WebGLRenderer({canvas:$('gc'),alpha:1,antialias:1,powerPreference:'high-performance'});
+ren.outputColorSpace=THREE.SRGBColorSpace;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.08;ren.setClearColor(0,0);
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.02,40);sc.add(cam);
+const hl=new THREE.HemisphereLight(0xdce8f8,0x3b332b,1.15),kl=new THREE.DirectionalLight(0xffffff,2),rl=new THREE.DirectionalLight(0x9bc4f0,.85);
+kl.position.set(1.4,2.2,1.8);rl.position.set(-1.6,.9,-1.2);sc.add(hl,kl,rl);
+
+const au=new AudioFX(),cb=new Cam($('cam'),ren),vs=new Vision($('cam'),$('vc')),m4=buildM4(),vfx=new VFX(sc,m4.mz);cam.add(m4.root);
+const vis=()=>{const p=PR[role];m4.col(p.rc,p.lc);m4.las(las&&!hide)};vis();
+const rsz=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setPixelRatio(Math.min(devicePixelRatio||1,prc));ren.setSize(innerWidth,innerHeight,0);vs.resize()};
+addEventListener('resize',rsz);addEventListener('orientationchange',()=>setTimeout(rsz,120));rsz();
+
+const sync=(s,k,v)=>document.querySelectorAll(s).forEach(e=>e.classList.toggle('on',e.dataset[k]===v));
+const toast=m=>{if(!m)return;$('tb').textContent=m;$('tb').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('tb').classList.remove('on'),1450)};
+const hm=k=>{const e=$('hm');e.className='';void e.offsetWidth;e.classList.add('on',...(k==='crit'?['crit']:k==='brk'?['brk']:[]))};
+function push(){
+ $('hud').dataset.hand=hand;$('am').textContent=String(mag).padStart(2,'0');$('am').classList.toggle('lo',mag<=6);
+ $('ar').textContent=res;$('sf').style.width=(stam|0)+'%';$('rh').hidden=!rld;$('bmode').textContent=fmode.toUpperCase();
+ $('bads').classList.toggle('on',!!ads);$('rt').classList.toggle('hi',!!(ads||hide));$('dc').hidden=!!hide;$('bshow').hidden=!hide;
+ $('civ').hidden=role!=='civilian';$('rb').textContent=role.toUpperCase();$('rb').className='bg '+role;
+ $('fb').textContent=fps+' FPS';$('tgb').textContent='TAG: '+tcol.toUpperCase();$('pts').textContent=`PTS ${pts} · x${strk}`;
+ $('tmb').textContent=tmode==='objects'?'MODE: OBJ':tmode==='tagged_pvp'?'MODE: PvP':'MODE: HUMAN';
+ $('aip').textContent=vs.ss;$('aip').classList.toggle('ok',!!vs.ok);$('as').textContent='Vision AI: '+vs.sd;$('cs').textContent='Camera: '+camSt;
+ $('blsr').textContent='LASER: '+(las?'ON':'OFF');$('blsr').classList.toggle('on',!!las);
+ $('bsnd').textContent='AUDIO: '+(snd?'ON':'OFF');$('bsnd').classList.toggle('on',!!snd);
+ $('hdg').textContent=hdg===null?'AR AIM':`${String(Math.round(hdg)).padStart(3,'0')}° ${['N','NE','E','SE','S','SW','W','NW'][Math.round(hdg/45)%8]}`;
+ sync('[data-c]','c',role);sync('[data-h]','h',hand);sync('[data-o]','o',ori);sync('[data-sc]','sc',role);sync('[data-sh]','sh',hand);sync('[data-so]','so',ori);sync('[data-tm]','tm',tmode);sync('[data-tg]','tg',tcol);sync('[data-ev]','ev',ac);sync('[data-q]','q',qual);
+}
+const setOri=async o=>{ori=o;try{o==='auto'?screen.orientation?.unlock?.():await screen.orientation?.lock?.(o)}catch{toast('Rotate phone for '+o)}push()};
+const tryRld=()=>{const p=PR[role];if(rld||mag>=p.mag||res<=0||hide)return;rld=1;rt=p.rld;ads=0;au.rld(p.rld);push()};
+function shoot(){
+ const p=PR[role];if(hide||rld)return;if(mag<=0){au.dry();tryRld();return}
+ mag--;cd=60/p.rpm;const af=1-ab*.42;rz=Math.min(.085,rz+p.rz*af);rp=Math.min(.18,rp+p.rp*af);ry+=(Math.random()-.5)*2*p.ry*af;bk=.052;ck=Math.min(.014,ck+(role==='military'?.0045:.0085));
+ au.shot();vfx.fire(m4.mz,m4.ej);
+ const h=vs.lock();if(h){const o=vs.dmg(h,p,performance.now());au.hit(o.r);if(o.r==='blk')toast(o.m);else{hm(o.r);pts+=o.p;if(o.r==='brk'){strk++;toast(o.m)}}}
+ $('fx').classList.remove('shot');void $('fx').offsetWidth;$('fx').classList.add('shot');push();
+ if(!mag&&res>0)setTimeout(()=>{if(!mag)tryRld()},180);
+}
+
+// Wire Events
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{role=b.dataset.c;mag=PR[role].mag;res=PR[role].res;vis();push()});
+document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{hand=b.dataset.h;push()});
+document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{ori=b.dataset.o;push()});
+$('enter').onclick=async()=>{$('so').hidden=1;$('hud').hidden=0;go=1;au.unlock();try{await document.documentElement.requestFullscreen?.()}catch{}await setOri(ori);try{await navigator.wakeLock?.request('screen')}catch{}
+ addEventListener('deviceorientation',e=>{if(typeof e.alpha==='number')hdg=(360-e.alpha)%360;if(typeof e.beta==='number'&&typeof e.gamma==='number'){if(lb!==null){gx=Math.max(-.025,Math.min(.025,gx-Math.max(-8,Math.min(8,e.gamma-lg))*.0012));gy=Math.max(-.02,Math.min(.02,gy+Math.max(-8,Math.min(8,e.beta-lb))*.0012))}lb=e.beta;lg=e.gamma}});
+ camSt=await cb.start();push();vs.init(push);
+};
+$('tmb').onclick=()=>{tmode=tmode==='objects'?'tagged_pvp':tmode==='tagged_pvp'?'any_human':'objects';vs.tg=[];au.sw();toast(tmode==='objects'?'OBJECTS MODE':tmode==='tagged_pvp'?`TAGGED PvP (${tcol.toUpperCase()})`:'ANY HUMAN MODE');push()};
+$('bstun').onpointerdown=e=>{e.preventDefault();au.unlock();if(stam<25)return toast('LOW STAMINA');stam-=28;au.stun();rz=.065;rp=-.09;const h=vs.lock();if(h?.t.tg){const s=vs.hst(h.t.k,h.t.mx,performance.now());s.hp=Math.max(0,s.hp-55);h.t.hp=s.hp;vs.pop(innerWidth/2,innerHeight*.44,'STUN -55','#ffb038');hm('brk');pts+=35;if(s.hp<=0){s.dn=performance.now()+2800;h.t.dn=1;strk++}toast('STUN +35')}else toast('MELEE SWING');push()};
+$('bscan').onpointerdown=e=>{e.preventDefault();au.unlock();if(stam<20)return toast('LOW STAMINA');stam-=20;au.scan();vs.sw=1;$('fx').classList.remove('scan');void $('fx').offsetWidth;$('fx').classList.add('scan');const f=vs.tg.filter(t=>!t.dn).length;pts+=f*10;toast(f?`5G SCAN: ${f} FOUND (+${f*10})`:'5G SCAN: CLEAR');push()};
+const fb=$('bfire');fb.onpointerdown=e=>{e.preventDefault();fb.setPointerCapture(e.pointerId);fb.classList.add('on');au.unlock();held=1;sf=0;if(fmode==='semi'){shoot();sf=1}};
+const stp=()=>{fb.classList.remove('on');held=sf=0};fb.onpointerup=fb.onpointercancel=fb.onlostpointercapture=stp;
+$('bads').onpointerdown=e=>{e.preventDefault();if(!rld&&!hide){ads=!ads;au.sw();push()}};
+$('brld').onpointerdown=e=>{e.preventDefault();au.unlock();tryRld()};
+$('bmode').onpointerdown=e=>{e.preventDefault();fmode=fmode==='auto'?'semi':'auto';au.sw();push()};
+$('bhand').onclick=()=>{hand=hand==='right'?'left':'right';push()};
+$('bhide').onclick=()=>{hide=1;ads=held=0;m4.root.visible=0;m4.las(0);push()};
+$('bshow').onclick=()=>{hide=0;m4.root.visible=1;m4.las(las);push()};
+$('bmenu').onclick=()=>$('md').hidden=0;$('bclose').onclick=()=>$('md').hidden=1;
+document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{role=b.dataset.sc;mag=Math.min(mag,PR[role].mag);res=PR[role].res;rld=0;vis();push()});
+document.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{hand=b.dataset.sh;push()});
+document.querySelectorAll('[data-so]').forEach(b=>b.onclick=()=>setOri(b.dataset.so));
+document.querySelectorAll('[data-tm]').forEach(b=>b.onclick=()=>{tmode=b.dataset.tm;vs.tg=[];push()});
+document.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{tcol=b.dataset.tg;push()});
+document.querySelectorAll('[data-ev]').forEach(b=>b.onclick=()=>{ac=b.dataset.ev;au.setAc(ac);push()});
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{qual=b.dataset.q;prc=qual==='high'?1.75:qual==='balanced'?1.25:qual==='low'?.95:1.4;rsz();push()});
+$('blsr').onclick=()=>{las=!las;m4.las(las&&!hide);au.sw();push()};
+$('bsnd').onclick=()=>{snd=!snd;au.setEn(snd);push()};
+$('brsf').onclick=()=>{mag=PR[role].mag;res=PR[role].res;rld=0;au.sw();push()};
+$('brst').onclick=()=>{pts=strk=0;push();toast('SCORE RESET')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)held=sf=0});
+push();
+
+// --- Main Loop ---
+let pt=performance.now(),lr=0;const hip=new THREE.Vector3(),adp=new THREE.Vector3();
+function loop(now){
+ requestAnimationFrame(loop);
+ const dt=Math.min(.05,Math.max(.001,(now-pt)/1e3));pt=now;
+ if(stam<100)stam=Math.min(100,stam+dt*11);
+ const lu=cb.env(now,sc);if(lu!==null){const c=Math.max(.28,Math.min(1,lu*1.35));hl.intensity=.72+c*.9;kl.intensity=1.25+c*1.35}
+ if(go){
+  vs.step(now,tmode,tcol);const lk=vs.draw(dt,tcol);$('rt').classList.toggle('lk',!!(lk&&lk.t.tg));
+  if(now-lr>260){lr=now;const rr=$('rr');rr.querySelectorAll('.rd').forEach(d=>d.remove());vs.tg.slice(0,5).forEach(t=>{if(t.dn)return;const d=document.createElement('span');d.className='rd'+(t.kd==='o'?' o':'');d.style.left=(50+Math.max(-36,Math.min(36,((t.x+t.w/2)/innerWidth-.5)*82)))+'%';d.style.top=(22+(1-Math.min(1,t.h/innerHeight))*22)+'%';rr.appendChild(d)})}
+ }
+ const p=PR[role];
+ if(rld){
+  rt-=dt;const g=1-Math.max(0,rt/p.rld);
+  if(g<.35){const t=g/.35;m4.mag.position.set(0,-t*.16,t*.04);m4.mag.rotation.x=t*.28}
+  else if(g<.65){const t=(g-.35)/.3;m4.mag.position.set(0,-(1-t)*.16,(1-t)*.04);m4.mag.rotation.x=(1-t)*.28}
+  else{m4.mag.position.set(0,0,0);m4.mag.rotation.x=0}
+  if(g>.74&&g<.92){const t=Math.sin((g-.74)/.18*Math.PI);m4.ch.position.z=.105+t*.055;bk=Math.max(bk,t*.05)}else m4.ch.position.z=.105;
+  if(rt<=0){const l=Math.min(p.mag-mag,res);mag+=l;res-=l;rld=0;m4.mag.position.set(0,0,0);m4.mag.rotation.x=0;m4.ch.position.z=.105;push()}
+ }
+ if(cd>0)cd-=dt;if(go&&held&&fmode==='auto'&&!sf&&cd<=0)shoot();
+ const k=Math.min(1,p.rec*dt);rz*=1-k;rp*=1-k;ry*=1-k;bk*=1-Math.min(1,24*dt);ck*=1-Math.min(1,18*dt);gx*=1-Math.min(1,6*dt);gy*=1-Math.min(1,6*dt);
+ m4.bolt.position.z=-.038+bk;ab+=((ads&&!rld&&!hide?1:0)-ab)*Math.min(1,p.ads*dt);m4.ri(ab);
+ const isp=innerHeight>innerWidth,sd=hand==='right'?1:-1;
+ hip.set((isp?.092:.145)*sd,isp?-.175:-.158,isp?-.35:-.34);adp.set(0,-m4.adsY,isp?-.23:-.2);
+ const ts=now*.001,sa=p.sw*(1-ab*.65),rlT=rld?Math.sin((1-rt/p.rld)*Math.PI):0;
+ m4.root.position.lerpVectors(hip,adp,ab);m4.root.position.x+=Math.sin(ts*1.45)*sa+gx-rlT*.04*sd;m4.root.position.y+=Math.cos(ts*2.9)*sa*.7+gy-rlT*.06;m4.root.position.z+=rz;
+ m4.root.rotation.set(rp-rlT*.24,-.055*sd*(1-ab)+ry,-.06*sd*(1-ab)+rlT*.42*sd);
+ cam.fov=(isp?72:58)-ab*(isp?13:11);cam.updateProjectionMatrix();cam.rotation.x=ck;
+ vfx.upd(dt);ren.render(sc,cam);
+ ff++;if(now-ft>=750){fps=Math.round(ff*1e3/(now-ft));ff=0;ft=now;if(qual==='auto'&&go){if(fps<28){if(++ls>=4&&prc>.95){prc=Math.max(.95,prc-.25);rsz();ls=0}}else ls=0}if(go)push()}
+}
+requestAnimationFrame(loop);
+</script>
+</body>
 </html>
